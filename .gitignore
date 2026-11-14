@@ -1,0 +1,38 @@
+# ---------- Gowin EDA ----------
+# Resultados de síntesis, place & route y bitstream (se regeneran)
+gowin/**/impl/
+*.fs
+*.bin
+*.bit
+*.rpt.html
+*.gprj.user
+*.gprj.bak
+
+# ---------- Simulación (Verilator / Icarus / GTKWave) ----------
+obj_dir/
+sim_build/
+*.vcd
+*.fst
+*.ghw
+*.vvp
+*.out
+*.wlf
+transcript
+work/
+
+# ---------- Software compilado (sw/) ----------
+# Se versionan los .s y .hex que usa la memoria; se ignora lo intermedio
+sw/*.o
+sw/*.elf
+sw/*.bin
+sw/*.dump
+sw/*.map
+
+# ---------- Editor / sistema ----------
+# Se versiona .vscode/settings.json (configuración compartida), no el resto
+.vscode/*
+!.vscode/settings.json
+.DS_Store
+Thumbs.db
+*.swp
+*~
