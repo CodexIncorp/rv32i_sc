@@ -9,8 +9,8 @@
 TOP      ?= alu
 TB       ?= alu_tb
 
-RTL_PKGS := rtl/alu_pkg.sv
-RTL_SRCS := rtl/alu.sv
+RTL_PKGS := rtl/alu_pkg.sv rtl/rv32i_pkg.sv
+RTL_SRCS := rtl/alu.sv rtl/regfile.sv rtl/imm_ext.sv
 
 BUILD    := /tmp/rv32i_sc/$(TB)
 VFLAGS   := -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL

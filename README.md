@@ -12,8 +12,8 @@ Gowin GW1NR-9 (Sipeed Tang Nano 9K), basada en la microarquitectura monociclo de
 | Bloque                         | Archivo                | Estado     |
 |--------------------------------|------------------------|------------|
 | ALU de 32 bits                 | `rtl/alu.sv`           | Hecho, probado en simulación |
-| Banco de registros             | `rtl/regfile.sv`       | Pendiente  |
-| Extensor de inmediatos         | `rtl/imm_ext.sv`       | Pendiente  |
+| Banco de registros             | `rtl/regfile.sv`       | Hecho, probado en simulación |
+| Extensor de inmediatos (I,S,B,J,U) | `rtl/imm_ext.sv`  | Hecho, probado en simulación |
 | Memoria de instrucciones       | `rtl/imem.sv`          | Pendiente  |
 | Memoria de datos               | `rtl/dmem.sv`          | Pendiente  |
 | Decodificador principal        | `rtl/main_dec.sv`      | Pendiente  |
@@ -35,6 +35,12 @@ rv32i_sc/
 ├─ docs/      Diagrama de bloques, tablas de control
 └─ gowin/     Proyecto del IDE de Gowin (.gprj); impl/ se genera y se ignora
 ```
+
+## Programa de prueba
+
+`sw/riscvtest.s` / `sw/riscvtest.hex` (fig. 7.64 y 7.65 del libro): si el procesador funciona,
+escribe 25 en la dirección 100. `python3 sw/ref_iss.py sw/riscvtest.hex` lo ejecuta en un
+modelo de referencia en Python (sirve como "respuesta correcta" para comparar con el RTL).
 
 ## Flujo de trabajo
 
