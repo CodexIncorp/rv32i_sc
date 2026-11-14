@@ -48,19 +48,19 @@ No se pasa al siguiente paso hasta que el anterior pase en simulación.
 
 ## Simulación y lint
 
-Requiere [Verilator](https://verilator.org) 5.x (la ALU se probó con 5.020).
+Se hace en **WSL (Debian)** con Verilator 5.x (`sudo apt install verilator make g++ gtkwave`).
+Gowin EDA se usa solo en Windows para síntesis y programación.
 
 ```bash
-# Lint de un módulo
-verilator --lint-only -Wall -Wno-DECLFILENAME rtl/alu_pkg.sv rtl/alu.sv
-
-# Simular el testbench de la ALU
-verilator --binary --timing -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
-  --top-module alu_tb rtl/alu_pkg.sv rtl/alu.sv tb/alu_tb.sv -Mdir obj_dir
-./obj_dir/Valu_tb
+make lint                       # lint del módulo TOP (por defecto: alu)
+make sim                        # compila y ejecuta tb/alu_tb.sv
+make sim TB=regfile_tb TOP=regfile
+make clean
 ```
 
-Salida esperada: `ALU: TODAS LAS PRUEBAS PASARON`.
+Al agregar módulos, añádelos a `RTL_SRCS` en el `Makefile` (el paquete siempre primero).
+La salida de la compilación va a `/tmp/rv32i_sc` (disco de WSL, más rápido que `/mnt/c`).
+Salida esperada de la ALU: `ALU: TODAS LAS PRUEBAS PASARON`.
 
 ## Proyecto en el IDE de Gowin
 

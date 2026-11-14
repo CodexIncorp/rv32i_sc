@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.sv text eol=lf
+*.v text eol=lf
+*.s text eol=lf
+*.hex text eol=lf
+*.cst text eol=lf
+*.sdc text eol=lf
+Makefile text eol=lf
