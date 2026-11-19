@@ -14,13 +14,18 @@ Gowin GW1NR-9 (Sipeed Tang Nano 9K), basada en la microarquitectura monociclo de
 | ALU de 32 bits                 | `rtl/alu.sv`           | Hecho, probado en simulación |
 | Banco de registros             | `rtl/regfile.sv`       | Hecho, probado en simulación |
 | Extensor de inmediatos (I,S,B,J,U) | `rtl/imm_ext.sv`  | Hecho, probado en simulación |
-| Memoria de instrucciones       | `rtl/imem.sv`          | Pendiente  |
-| Memoria de datos               | `rtl/dmem.sv`          | Pendiente  |
-| Decodificador principal        | `rtl/main_dec.sv`      | Pendiente  |
-| Decodificador de ALU           | `rtl/alu_dec.sv`       | Pendiente  |
-| Camino de datos / controlador  | `rtl/datapath.sv`      | Pendiente  |
-| Núcleo                         | `rtl/riscv_single.sv`  | Pendiente  |
-| Top de la placa                | `top/top_tn9k.sv`      | Pendiente  |
+| Memoria de instrucciones       | `rtl/imem.sv`          | Hecho (ROM de 64 palabras) |
+| Memoria de datos               | `rtl/dmem.sv`          | Hecho (RAM de 64 palabras) |
+| Decodificador principal        | `rtl/main_dec.sv`      | Hecho, probado en simulación |
+| Decodificador de ALU           | `rtl/alu_dec.sv`       | Hecho, probado en simulación |
+| Unidad de control              | `rtl/controller.sv`    | Hecha (sin prueba propia; se verifica con el núcleo) |
+| Camino de datos                | `rtl/datapath.sv`      | Hecho |
+| Núcleo                         | `rtl/riscv_single.sv`  | Hecho |
+| Sistema (núcleo + memorias)    | `rtl/riscv_soc.sv`     | Hecho: **hito 1 superado** (`riscvtest` escribe 25 en [100]) |
+| I/O mapeado a memoria (switches/LEDs) | `rtl/riscv_soc.sv` | Hecho, probado en simulación |
+| Sincronizador de entradas      | `rtl/sync2.sv`         | Hecho |
+| ROM de hardware (generada)     | `rtl/imem_rom.sv`      | Generada desde `sw/io_test.s` |
+| Top de la placa                | `top/top_tn9k.sv`      | Hecho, probado en simulación (falta probar en la FPGA) |
 
 ## Estructura
 
@@ -42,6 +47,28 @@ rv32i_sc/
 escribe 25 en la dirección 100. `python3 sw/ref_iss.py sw/riscvtest.hex` lo ejecuta en un
 modelo de referencia en Python (sirve como "respuesta correcta" para comparar con el RTL).
 
+## Programas y ROM de hardware
+
+Para no depender de rutas de archivo en Gowin (`$readmemh`), el hardware usa una ROM **generada**:
+
+```bash
+sudo apt install binutils-riscv64-unknown-elf      # ensamblador RISC-V (una vez)
+make rom PROG=io_test       # sw/io_test.s -> sw/io_test.hex -> rtl/imem_rom.sv
+make test-top               # regenera la ROM de io_test y prueba el top de la placa
+```
+
+`rtl/imem_rom.sv` es un archivo generado: no se edita a mano. En el proyecto de Gowin se añade
+**`imem_rom.sv` y NO `imem.sv`** (este último, con `$readmemh`, es solo para los testbenches).
+
+## Mapa de memoria de datos
+
+| Dirección    | Periférico        | Acceso |
+|--------------|-------------------|--------|
+| `0x00000000` | RAM (64 palabras) | R/W    |
+| `0xFFFFFFF0` | DIP switches A    | R (bits 7:0) |
+| `0xFFFFFFF4` | DIP switches B    | R (bits 7:0) |
+| `0xFFFFFFF8` | LEDs (9 bits)     | R/W (bits 8:0) |
+
 ## Flujo de trabajo
 
 1. Escribir el módulo en `rtl/` (VS Code).
@@ -61,6 +88,8 @@ Gowin EDA se usa solo en Windows para síntesis y programación.
 make lint                       # lint del módulo TOP (por defecto: alu)
 make sim                        # compila y ejecuta tb/alu_tb.sv
 make sim TB=regfile_tb TOP=regfile
+make test                       # regresión: todos los testbenches
+make sim TB=riscv_soc_tb TOP=riscv_soc ARGS=+trace   # procesador completo con traza del PC
 make clean
 ```
 
@@ -73,8 +102,9 @@ Salida esperada de la ALU: `ALU: TODAS LAS PRUEBAS PASARON`.
 1. File → New → FPGA Design Project, ubicación `gowin/`.
 2. Dispositivo: **GW1NR-LV9QN88PC6/I5**, versión C (confirmar en la placa).
 3. Project → Configuration → Synthesize → lenguaje **SystemVerilog 2017**.
-4. Añadir archivos **por referencia** (sin copiarlos): `rtl/*.sv` (con `alu_pkg.sv` primero),
-   `top/*.sv`, y `constr/*.cst` / `constr/*.sdc`.
+4. Añadir archivos **por referencia** (sin copiarlos), con los packages primero
+   (`alu_pkg.sv`, `rv32i_pkg.sv`): `rtl/*.sv` **excepto `imem.sv`**, `top/top_tn9k.sv`,
+   y `constr/tn9k.cst` / `constr/tn9k.sdc`.
 5. No añadir nada de `tb/`.
 6. Marcar `top_tn9k` como Top Module.
 

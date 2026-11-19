@@ -1,6 +1,6 @@
 {
   "verilog.linting.linter": "verilator",
-  "verilog.linting.verilator.arguments": "--lint-only --timing -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL -Wno-MODDUP -y rtl rtl/alu_pkg.sv rtl/rv32i_pkg.sv",
+  "verilog.linting.verilator.arguments": "--lint-only --timing -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL -Wno-UNUSEDPARAM -Wno-MODDUP -y rtl -y top rtl/alu_pkg.sv rtl/rv32i_pkg.sv",
   "verilog.linting.verilator.runAtFileLocation": false,
   "files.insertFinalNewline": true,
   "files.eol": "\n"

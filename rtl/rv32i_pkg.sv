@@ -9,4 +9,26 @@ package rv32i_pkg;
     IMM_J = 3'b011,
     IMM_U = 3'b100
   } imm_src_t;
+
+  // Selector del multiplexor de resultado (que se escribe en rd)
+  typedef enum logic [1:0] {
+    RES_ALU = 2'b00,  // resultado de la ALU
+    RES_MEM = 2'b01,  // dato leido de memoria (lw)
+    RES_PC4 = 2'b10   // PC + 4 (jal)
+  } result_src_t;
+
+  // "ALUOp" del decodificador principal (tabla 7.3 del libro)
+  typedef enum logic [1:0] {
+    ADEC_ADD   = 2'b00,  // lw, sw: sumar para calcular la direccion
+    ADEC_SUB   = 2'b01,  // beq: restar para comparar
+    ADEC_FUNCT = 2'b10   // tipo R / tipo I-ALU: decidir con funct3/funct7
+  } alu_dec_op_t;
+
+  // Opcodes RV32I (instr[6:0])
+  localparam logic [6:0] OPC_LOAD   = 7'b0000011;
+  localparam logic [6:0] OPC_OPIMM  = 7'b0010011;
+  localparam logic [6:0] OPC_STORE  = 7'b0100011;
+  localparam logic [6:0] OPC_OP     = 7'b0110011;
+  localparam logic [6:0] OPC_BRANCH = 7'b1100011;
+  localparam logic [6:0] OPC_JAL    = 7'b1101111;
 endpackage
