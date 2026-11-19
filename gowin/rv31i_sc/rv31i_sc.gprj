@@ -5,7 +5,22 @@
     <Version>5</Version>
     <Device name="GW1NR-9C" pn="GW1NR-LV9QN88PC6/I5">gw1nr9c-004</Device>
     <FileList>
-        <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/alu-pkg.sv" type="file.verilog" enable="1"/>
         <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/alu.sv" type="file.verilog" enable="1"/>
+        <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/alu_dec.sv" type="file.verilog" enable="1"/>
+        <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/alu_pkg.sv" type="file.verilog" enable="1"/>
+        <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/controller.sv" type="file.verilog" enable="1"/>
+        <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/datapath.sv" type="file.verilog" enable="1"/>
+        <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/dmem.sv" type="file.verilog" enable="1"/>
+        <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/imem_rom.sv" type="file.verilog" enable="1"/>
+        <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/imm_ext.sv" type="file.verilog" enable="1"/>
+        <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/main_dec.sv" type="file.verilog" enable="1"/>
+        <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/regfile.sv" type="file.verilog" enable="1"/>
+        <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/riscv_single.sv" type="file.verilog" enable="1"/>
+        <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/riscv_soc.sv" type="file.verilog" enable="1"/>
+        <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/rv32i_pkg.sv" type="file.verilog" enable="1"/>
+        <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/sync2.sv" type="file.verilog" enable="1"/>
+        <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/top/top_tn9k.sv" type="file.verilog" enable="1"/>
+        <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/constr/tn9k.cst" type="file.cst" enable="1"/>
+        <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/constr/tn9k.sdc" type="file.sdc" enable="1"/>
     </FileList>
 </Project>

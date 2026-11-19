@@ -6,6 +6,7 @@
 //   0xFFFFFFF0         SW_A  (R)   bits [7:0]
 //   0xFFFFFFF4         SW_B  (R)   bits [7:0]
 //   0xFFFFFFF8         LEDS  (R/W) bits [8:0]
+//   0xFFFFFFFC         SW_OP (R)   bits [3:0]   selector de operacion
 module riscv_soc (
     input  logic        clk,
     reset,
@@ -15,6 +16,7 @@ module riscv_soc (
     // perifericos (ya sincronizados con clk)
     input  logic [ 7:0] sw_a,
     sw_b,
+    input  logic [ 3:0] sw_op,
     output logic [ 8:0] leds,
     // depuracion
     output logic [31:0] write_data,
@@ -62,7 +64,7 @@ module riscv_soc (
       2'd0:    io_rdata = {24'd0, sw_a};
       2'd1:    io_rdata = {24'd0, sw_b};
       2'd2:    io_rdata = {23'd0, leds_q};
-      default: io_rdata = '0;
+      default: io_rdata = {28'd0, sw_op};   // 2'd3
     endcase
   end
 

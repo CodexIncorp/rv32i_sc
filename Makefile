@@ -1,33 +1,43 @@
 # ---------------------------------------------------------------
-# Makefile - simulacion y lint con Verilator (correr en WSL/Linux)
-#   make lint            -> lint del modulo TOP (por defecto: alu)
-#   make sim             -> compila y ejecuta el testbench TB (por defecto: alu_tb)
+# Makefile - simulacion, lint y generacion de ROM (correr en WSL/Linux)
+#   make lint                      lint del modulo TOP (por defecto: alu)
+#   make sim                       compila y ejecuta el testbench TB (por defecto: alu_tb)
 #   make sim TB=regfile_tb TOP=regfile
-#   make sim TB=riscv_soc_tb TOP=riscv_soc ARGS=+trace   (con traza del PC)
-#   make test            -> regresion de todos los testbenches
-#   make rom PROG=io_test -> ensambla sw/io_test.s y genera rtl/imem_rom.sv (hardware)
-#   make test-top        -> regenera la ROM de io_test y prueba el top de la placa
+#   make sim TB=riscv_soc_tb TOP=riscv_soc ARGS=+trace    (con traza del PC)
+#   make test                      TODA la regresion (modulos + top io_test + top alu_demo)
+#   make rom PROG=alu_demo         ensambla sw/alu_demo.s y genera rtl/imem_rom.sv (HARDWARE)
 #   make clean
-# Al agregar modulos nuevos, anadelos a RTL_SRCS (el paquete siempre primero).
+# Al agregar modulos nuevos, anadelos a RTL_SRCS (los packages siempre primero).
+# Las pruebas del top usan una ROM temporal en /tmp: NO tocan rtl/imem_rom.sv.
 # ---------------------------------------------------------------
 TOP      ?= alu
 TB       ?= alu_tb
+ROMFILE  ?= rtl/imem_rom.sv
 
 RTL_PKGS := rtl/alu_pkg.sv rtl/rv32i_pkg.sv
 RTL_SRCS := rtl/alu.sv rtl/regfile.sv rtl/imm_ext.sv rtl/main_dec.sv rtl/alu_dec.sv rtl/controller.sv \
             rtl/imem.sv rtl/dmem.sv rtl/datapath.sv rtl/riscv_single.sv rtl/riscv_soc.sv \
-            rtl/sync2.sv rtl/imem_rom.sv top/top_tn9k.sv
+            rtl/sync2.sv $(ROMFILE) top/top_tn9k.sv
 
 BUILD    := /tmp/rv32i_sc/$(TB)
 VFLAGS   := -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL -Wno-UNUSEDPARAM
 
-.PHONY: lint sim test test-top rom clean
-
-# --- Programas: ensamblar .s -> .hex  y  generar la ROM de hardware ---
+# --- Programas: ensamblar .s -> .hex -> ROM sintetizable ---
 # Requiere:  sudo apt install binutils-riscv64-unknown-elf
 RVAS    ?= riscv64-unknown-elf-as
 RVOBJC  ?= riscv64-unknown-elf-objcopy
-PROG    ?= io_test
+PROG    ?= alu_demo
+
+.PHONY: lint sim test test-core test-top test-demo rom clean
+
+lint:
+	verilator --lint-only $(VFLAGS) --top-module $(TOP) $(RTL_PKGS) $(RTL_SRCS)
+
+sim:
+	mkdir -p $(BUILD)
+	verilator --binary --timing $(VFLAGS) --top-module $(TB) \
+		$(RTL_PKGS) $(RTL_SRCS) tb/$(TB).sv -Mdir $(BUILD)
+	$(BUILD)/V$(TB) $(ARGS)
 
 sw/%.hex: sw/%.s
 	@mkdir -p /tmp/rv32i_sc
@@ -38,29 +48,29 @@ sw/%.hex: sw/%.s
 rom: sw/$(PROG).hex
 	python3 sw/hex2rom.py sw/$(PROG).hex rtl/imem_rom.sv
 
-# Prueba del top real: regenera la ROM de io_test y simula (SOBRESCRIBE rtl/imem_rom.sv)
-test-top:
-	$(MAKE) --no-print-directory rom PROG=io_test
-	$(MAKE) --no-print-directory sim TB=top_tn9k_tb TOP=top_tn9k
-
-# Regresion: corre todos los testbenches. Anade aqui los nuevos "TB:TOP".
+# --- Regresion ---
 TESTS := alu_tb:alu regfile_tb:regfile imm_ext_tb:imm_ext main_dec_tb:main_dec \
          alu_dec_tb:alu_dec riscv_soc_tb:riscv_soc
 
-test:
+test: test-core test-top test-demo
+
+test-core:
 	@for t in $(TESTS); do \
 		$(MAKE) --no-print-directory sim TB=$${t%%:*} TOP=$${t##*:} 2>&1 \
 		| grep -E "PASARON|EXITOSA|FALLO|errores|%Error|%Warning" || echo "$$t: SIN RESULTADO"; \
 	done
 
-lint:
-	verilator --lint-only $(VFLAGS) --top-module $(TOP) $(RTL_PKGS) $(RTL_SRCS)
+test-top: sw/io_test.hex
+	@mkdir -p /tmp/rv32i_sc
+	@python3 sw/hex2rom.py sw/io_test.hex /tmp/rv32i_sc/rom_io.sv >/dev/null
+	@$(MAKE) --no-print-directory sim TB=top_tn9k_tb TOP=top_tn9k ROMFILE=/tmp/rv32i_sc/rom_io.sv 2>&1 \
+		| grep -E "PASARON|FAIL|errores|%Error|%Warning" || echo "top_tn9k_tb: SIN RESULTADO"
 
-sim:
-	mkdir -p $(BUILD)
-	verilator --binary --timing $(VFLAGS) --top-module $(TB) \
-		$(RTL_PKGS) $(RTL_SRCS) tb/$(TB).sv -Mdir $(BUILD)
-	$(BUILD)/V$(TB) $(ARGS)
+test-demo: sw/alu_demo.hex
+	@mkdir -p /tmp/rv32i_sc
+	@python3 sw/hex2rom.py sw/alu_demo.hex /tmp/rv32i_sc/rom_demo.sv >/dev/null
+	@$(MAKE) --no-print-directory sim TB=top_alu_demo_tb TOP=top_tn9k ROMFILE=/tmp/rv32i_sc/rom_demo.sv 2>&1 \
+		| grep -E "PASARON|FAIL|errores|%Error|%Warning" || echo "top_alu_demo_tb: SIN RESULTADO"
 
 clean:
 	rm -rf /tmp/rv32i_sc

@@ -10,7 +10,8 @@ module top_tn9k #(
     input  logic       clk,       // 27 MHz
     input  logic       rst_btn,
     input  logic [7:0] sw_a,
-    sw_b,  // DIP switches
+    sw_b,  // DIP switches de datos
+    input  logic [3:0] sw_op,     // DIP switches de operacion
     output logic [8:0] led_ext,   // 9 LEDs externos
     output logic [5:0] led_board  // LEDs de la placa (activos en bajo)
 );
@@ -42,10 +43,10 @@ module top_tn9k #(
   assign reset = rst_sync[1];
 
   // ---------------- entradas: polaridad + sincronizacion ----------------
-  logic [15:0] sw_raw, sw_clean;
-  assign sw_raw = SW_ACTIVE_LOW ? ~{sw_b, sw_a} : {sw_b, sw_a};
+  logic [19:0] sw_raw, sw_clean;
+  assign sw_raw = SW_ACTIVE_LOW ? ~{sw_op, sw_b, sw_a} : {sw_op, sw_b, sw_a};
   sync2 #(
-      .W(16)
+      .W(20)
   ) sync_sw (
       .clk(cpu_clk),
       .d  (sw_raw),
@@ -64,6 +65,7 @@ module top_tn9k #(
       .instr,
       .sw_a(sw_clean[7:0]),
       .sw_b(sw_clean[15:8]),
+      .sw_op(sw_clean[19:16]),
       .leds,
       .write_data(dbg_wdata),
       .data_addr(dbg_addr),

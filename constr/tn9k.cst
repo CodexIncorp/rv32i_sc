@@ -83,4 +83,12 @@ IO_PORT "led_ext[0]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP DRIVE=8;
 IO_LOC "led_ext[8]" 63;
 IO_PORT "led_ext[8]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP DRIVE=8;
 
-// Pines libres del cableado anterior (antes OP[3:0]): 51, 36, 76 y 77.
+// ----- DIP switch de operacion (OP, a GND con pull-up). Pines 51, 36, 76 y 77: todos en bancos de 3.3 V -----
+IO_LOC "sw_op[3]" 51;
+IO_PORT "sw_op[3]" IO_TYPE=LVCMOS33 PULL_MODE=UP BANK_VCCIO=3.3;
+IO_LOC "sw_op[2]" 36;
+IO_PORT "sw_op[2]" IO_TYPE=LVCMOS33 PULL_MODE=UP BANK_VCCIO=3.3;
+IO_LOC "sw_op[1]" 76;
+IO_PORT "sw_op[1]" IO_TYPE=LVCMOS33 PULL_MODE=UP BANK_VCCIO=3.3;
+IO_LOC "sw_op[0]" 77;
+IO_PORT "sw_op[0]" IO_TYPE=LVCMOS33 PULL_MODE=UP BANK_VCCIO=3.3;

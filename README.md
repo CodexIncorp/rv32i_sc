@@ -25,7 +25,7 @@ Gowin GW1NR-9 (Sipeed Tang Nano 9K), basada en la microarquitectura monociclo de
 | I/O mapeado a memoria (switches/LEDs) | `rtl/riscv_soc.sv` | Hecho, probado en simulación |
 | Sincronizador de entradas      | `rtl/sync2.sv`         | Hecho |
 | ROM de hardware (generada)     | `rtl/imem_rom.sv`      | Generada desde `sw/io_test.s` |
-| Top de la placa                | `top/top_tn9k.sv`      | Hecho, probado en simulación (falta probar en la FPGA) |
+| Top de la placa                | `top/top_tn9k.sv`      | Hecho; `io_test` verificado en la FPGA |
 
 ## Estructura
 
@@ -53,12 +53,20 @@ Para no depender de rutas de archivo en Gowin (`$readmemh`), el hardware usa una
 
 ```bash
 sudo apt install binutils-riscv64-unknown-elf      # ensamblador RISC-V (una vez)
-make rom PROG=io_test       # sw/io_test.s -> sw/io_test.hex -> rtl/imem_rom.sv
-make test-top               # regenera la ROM de io_test y prueba el top de la placa
+make rom PROG=alu_demo      # sw/alu_demo.s -> sw/alu_demo.hex -> rtl/imem_rom.sv  (ROM del HARDWARE)
+make test                   # regresión completa (las pruebas del top usan ROM temporal: no tocan imem_rom.sv)
 ```
 
 `rtl/imem_rom.sv` es un archivo generado: no se edita a mano. En el proyecto de Gowin se añade
 **`imem_rom.sv` y NO `imem.sv`** (este último, con `$readmemh`, es solo para los testbenches).
+
+Programas disponibles en `sw/`:
+
+| Programa | Qué hace |
+|---|---|
+| `io_test.s`  | LEDs = SW_A + SW_B |
+| `alu_demo.s` | LEDs = A `<op>` B, con la operación elegida en los 4 DIP de OP: 0 add, 1 sub, 2 and, 3 or, 4 xor, 5 sll, 6 srl, 7 sra, 8 slt, 9 sltu (>9 → 0) |
+| `riscvtest.s` | Prueba del libro: escribe 25 en la dirección 100 (solo simulación) |
 
 ## Mapa de memoria de datos
 
@@ -68,6 +76,7 @@ make test-top               # regenera la ROM de io_test y prueba el top de la p
 | `0xFFFFFFF0` | DIP switches A    | R (bits 7:0) |
 | `0xFFFFFFF4` | DIP switches B    | R (bits 7:0) |
 | `0xFFFFFFF8` | LEDs (9 bits)     | R/W (bits 8:0) |
+| `0xFFFFFFFC` | DIP de operación  | R (bits 3:0) |
 
 ## Flujo de trabajo
 
