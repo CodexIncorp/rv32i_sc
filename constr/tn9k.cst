@@ -1,0 +1,86 @@
+// ===== Restricciones fisicas - Tang Nano 9K (rv32i_sc) =====
+// Part Number: GW1NR-LV9QN88PC6/I5   Device Version: C
+// Pines de switches y LEDs tomados del cableado de PC_ASSN_07_U2_ALU.cst.
+// Bancos 1 y 2 (pines verdes/cian del pinout) = 3.3 V  -> LVCMOS33
+// Banco 3 (pines blancos, LEDs de la placa y botones) = 1.8 V -> LVCMOS18
+// Verificar reloj (52) y boton S1 (4) contra el esquematico oficial.
+
+// ----- Reloj de 27 MHz (en la placa) -----
+IO_LOC "clk" 52;
+IO_PORT "clk" IO_TYPE=LVCMOS33 PULL_MODE=UP BANK_VCCIO=3.3;
+
+// ----- Boton de reset S1 (en la placa, banco 1.8 V) -----
+IO_LOC "rst_btn" 4;
+IO_PORT "rst_btn" IO_TYPE=LVCMOS18 PULL_MODE=UP BANK_VCCIO=1.8;
+
+// ----- LEDs de la placa (banco 1.8 V, activos en bajo) -----
+IO_LOC "led_board[0]" 10;
+IO_PORT "led_board[0]" IO_TYPE=LVCMOS18 PULL_MODE=UP DRIVE=8 BANK_VCCIO=1.8;
+IO_LOC "led_board[1]" 11;
+IO_PORT "led_board[1]" IO_TYPE=LVCMOS18 PULL_MODE=UP DRIVE=8 BANK_VCCIO=1.8;
+IO_LOC "led_board[2]" 13;
+IO_PORT "led_board[2]" IO_TYPE=LVCMOS18 PULL_MODE=UP DRIVE=8 BANK_VCCIO=1.8;
+IO_LOC "led_board[3]" 14;
+IO_PORT "led_board[3]" IO_TYPE=LVCMOS18 PULL_MODE=UP DRIVE=8 BANK_VCCIO=1.8;
+IO_LOC "led_board[4]" 15;
+IO_PORT "led_board[4]" IO_TYPE=LVCMOS18 PULL_MODE=UP DRIVE=8 BANK_VCCIO=1.8;
+IO_LOC "led_board[5]" 16;
+IO_PORT "led_board[5]" IO_TYPE=LVCMOS18 PULL_MODE=UP DRIVE=8 BANK_VCCIO=1.8;
+
+// ----- DIP switch A (8 bits, a GND con pull-up interno) -----
+IO_LOC "sw_a[7]" 25;
+IO_PORT "sw_a[7]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP;
+IO_LOC "sw_a[6]" 26;
+IO_PORT "sw_a[6]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP;
+IO_LOC "sw_a[5]" 27;
+IO_PORT "sw_a[5]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP;
+IO_LOC "sw_a[4]" 28;
+IO_PORT "sw_a[4]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP;
+IO_LOC "sw_a[3]" 29;
+IO_PORT "sw_a[3]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP;
+IO_LOC "sw_a[2]" 30;
+IO_PORT "sw_a[2]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP;
+IO_LOC "sw_a[1]" 33;
+IO_PORT "sw_a[1]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP;
+IO_LOC "sw_a[0]" 34;
+IO_PORT "sw_a[0]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP;
+
+// ----- DIP switch B (8 bits, a GND con pull-up interno) -----
+IO_LOC "sw_b[7]" 40;
+IO_PORT "sw_b[7]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP;
+IO_LOC "sw_b[6]" 41;
+IO_PORT "sw_b[6]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP;
+IO_LOC "sw_b[5]" 42;
+IO_PORT "sw_b[5]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP;
+IO_LOC "sw_b[4]" 53;
+IO_PORT "sw_b[4]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP;
+IO_LOC "sw_b[3]" 54;
+IO_PORT "sw_b[3]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP;
+IO_LOC "sw_b[2]" 55;
+IO_PORT "sw_b[2]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP;
+IO_LOC "sw_b[1]" 56;
+IO_PORT "sw_b[1]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP;
+IO_LOC "sw_b[0]" 57;
+IO_PORT "sw_b[0]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP;
+
+// ----- LEDs externos: [7:0] = resultado, [8] = noveno bit (acarreo de la suma) -----
+IO_LOC "led_ext[7]" 49;
+IO_PORT "led_ext[7]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP DRIVE=8;
+IO_LOC "led_ext[6]" 48;
+IO_PORT "led_ext[6]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP DRIVE=8;
+IO_LOC "led_ext[5]" 39;
+IO_PORT "led_ext[5]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP DRIVE=8;
+IO_LOC "led_ext[4]" 38;
+IO_PORT "led_ext[4]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP DRIVE=8;
+IO_LOC "led_ext[3]" 37;
+IO_PORT "led_ext[3]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP DRIVE=8;
+IO_LOC "led_ext[2]" 35;
+IO_PORT "led_ext[2]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP DRIVE=8;
+IO_LOC "led_ext[1]" 32;
+IO_PORT "led_ext[1]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP DRIVE=8;
+IO_LOC "led_ext[0]" 31;
+IO_PORT "led_ext[0]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP DRIVE=8;
+IO_LOC "led_ext[8]" 63;
+IO_PORT "led_ext[8]" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 PULL_MODE=UP DRIVE=8;
+
+// Pines libres del cableado anterior (antes OP[3:0]): 51, 36, 76 y 77.
