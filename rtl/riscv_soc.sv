@@ -1,4 +1,4 @@
-// Sistema: nucleo + RAM de datos + perifericos mapeados en memoria (switches y LEDs).
+// Sistema: nucleo RV32I + RAM de datos (con acceso por byte) + perifericos mapeados en memoria.
 // La memoria de instrucciones queda FUERA (la instancia el top o el testbench).
 //
 // Mapa de memoria de datos:
@@ -6,7 +6,7 @@
 //   0xFFFFFFF0         SW_A  (R)   bits [7:0]
 //   0xFFFFFFF4         SW_B  (R)   bits [7:0]
 //   0xFFFFFFF8         LEDS  (R/W) bits [8:0]
-//   0xFFFFFFFC         SW_OP (R)   bits [3:0]   selector de operacion
+//   0xFFFFFFFC         SW_OP (R)   bits [3:0]
 module riscv_soc (
     input  logic        clk,
     reset,
@@ -23,8 +23,10 @@ module riscv_soc (
     data_addr,
     output logic        mem_write
 );
-  logic [31:0] ram_rdata, io_rdata, read_data;
+  logic [31:0] ram_rdata, io_rdata, rd_word, read_data, wdata_al;
   logic [8:0] leds_q;
+  logic [3:0] we;
+  logic [2:0] mem_funct3;
 
   riscv_single core (
       .clk,
@@ -32,6 +34,7 @@ module riscv_soc (
       .pc,
       .instr,
       .mem_write,
+      .mem_funct3,
       .alu_result(data_addr),
       .write_data,
       .read_data
@@ -43,19 +46,35 @@ module riscv_soc (
   assign is_io  = (data_addr[31:4] == 28'hFFFFFFF);
   assign io_idx = data_addr[3:2];
 
+  // ---- carga/almacenamiento por byte ----
+  lsu u_lsu (
+      .mem_write,
+      .funct3(mem_funct3),
+      .addr_lo(data_addr[1:0]),
+      .wdata(write_data),
+      .wdata_al,
+      .we,
+      .rdata_word(rd_word),
+      .rdata(read_data)
+  );
+
   // ---- RAM ----
   dmem dm (
       .clk,
-      .we(mem_write & ~is_io),
+      .we(we & {4{~is_io}}),
       .a (data_addr),
-      .wd(write_data),
+      .wd(wdata_al),
       .rd(ram_rdata)
   );
 
   // ---- registro de LEDs ----
-  always_ff @(posedge clk)
+  always_ff @(posedge clk) begin
     if (reset) leds_q <= '0;
-    else if (mem_write && is_io && io_idx == 2'd2) leds_q <= write_data[8:0];
+    else if (is_io && io_idx == 2'd2) begin
+      if (we[0]) leds_q[7:0] <= wdata_al[7:0];
+      if (we[1]) leds_q[8] <= wdata_al[8];
+    end
+  end
   assign leds = leds_q;
 
   // ---- lectura de perifericos ----
@@ -68,5 +87,5 @@ module riscv_soc (
     endcase
   end
 
-  assign read_data = is_io ? io_rdata : ram_rdata;
+  assign rd_word = is_io ? io_rdata : ram_rdata;
 endmodule

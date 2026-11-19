@@ -1,4 +1,4 @@
-// Unidad de control del monociclo (fig. 7.16 del libro): decodificador principal + de ALU + logica de PCSrc.
+// Unidad de control del monociclo: decodificador principal + de ALU + decision de rama + seleccion del PC.
 module controller
   import rv32i_pkg::*;
   import alu_pkg::*;
@@ -7,15 +7,19 @@ module controller
     input  logic        [2:0] funct3,
     input  logic              funct7_5,
     input  logic              zero,
+    negative,
+    overflow,
+    carry,  // flags de la ALU (resta, para ramas)
     output result_src_t       result_src,
     output logic              mem_write,
-    output logic              pc_src,
+    output pc_sel_t           pc_sel,
     output logic              alu_src,
+    output alu_a_src_t        alu_a_src,
     output logic              reg_write,
     output imm_src_t          imm_src,
     output alu_op_t           alu_control
 );
-  logic branch, jump;
+  logic branch, jump, jalr, taken;
   alu_dec_op_t alu_dec_op;
 
   main_dec md (
@@ -23,10 +27,12 @@ module controller
       .reg_write,
       .imm_src,
       .alu_src,
+      .alu_a_src,
       .mem_write,
       .result_src,
       .branch,
       .jump,
+      .jalr,
       .alu_dec_op
   );
 
@@ -38,5 +44,18 @@ module controller
       .alu_control
   );
 
-  assign pc_src = (branch & zero) | jump;
+  branch_unit bu (
+      .funct3,
+      .zero,
+      .negative,
+      .overflow,
+      .carry,
+      .taken
+  );
+
+  always_comb begin
+    if (jalr) pc_sel = PC_JALR;
+    else if (jump | (branch & taken)) pc_sel = PC_TARGET;
+    else pc_sel = PC_PLUS4;
+  end
 endmodule

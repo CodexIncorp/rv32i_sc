@@ -16,9 +16,11 @@ Gowin GW1NR-9 (Sipeed Tang Nano 9K), basada en la microarquitectura monociclo de
 | Extensor de inmediatos (I,S,B,J,U) | `rtl/imm_ext.sv`  | Hecho, probado en simulación |
 | Memoria de instrucciones       | `rtl/imem.sv`          | Hecho (ROM de 64 palabras) |
 | Memoria de datos               | `rtl/dmem.sv`          | Hecho (RAM de 64 palabras) |
-| Decodificador principal        | `rtl/main_dec.sv`      | Hecho, probado en simulación |
+| Decodificador principal (RV32I completo) | `rtl/main_dec.sv` | Hecho, probado en simulación |
 | Decodificador de ALU           | `rtl/alu_dec.sv`       | Hecho, probado en simulación |
-| Unidad de control              | `rtl/controller.sv`    | Hecha (sin prueba propia; se verifica con el núcleo) |
+| Unidad de control              | `rtl/controller.sv`    | Hecha (verificada con el núcleo completo) |
+| Decisión de ramas (6 tipos)    | `rtl/branch_unit.sv`   | Hecho, probado (24 800 casos con los flags reales de la ALU) |
+| Carga/almacenamiento byte/half/word | `rtl/lsu.sv`      | Hecho, probado contra un modelo de memoria |
 | Camino de datos                | `rtl/datapath.sv`      | Hecho |
 | Núcleo                         | `rtl/riscv_single.sv`  | Hecho |
 | Sistema (núcleo + memorias)    | `rtl/riscv_soc.sv`     | Hecho: **hito 1 superado** (`riscvtest` escribe 25 en [100]) |
@@ -44,8 +46,16 @@ rv32i_sc/
 ## Programa de prueba
 
 `sw/riscvtest.s` / `sw/riscvtest.hex` (fig. 7.64 y 7.65 del libro): si el procesador funciona,
-escribe 25 en la dirección 100. `python3 sw/ref_iss.py sw/riscvtest.hex` lo ejecuta en un
-modelo de referencia en Python (sirve como "respuesta correcta" para comparar con el RTL).
+escribe 25 en la dirección 100. `python3 sw/rv32i_iss.py sw/riscvtest.hex` lo ejecuta en el
+simulador de referencia en Python (RV32I completo).
+
+## Verificación (hito 2: RV32I completo)
+
+`make test` ejecuta: pruebas unitarias de cada módulo, el top con `io_test` y `alu_demo`, y una
+**prueba diferencial**: los mismos programas se ejecutan en el RTL y en un simulador de referencia
+en Python (`sw/rv32i_iss.py`), comparando el PC de cada instrucción, los registros, la RAM y los LEDs.
+Incluye programas dirigidos (`sw/t_*.s`) y programas aleatorios (`make test-diff N=200`).
+No implementado: `ecall`, `ebreak`, `fence`, CSR (se ejecutan como `nop`) ni accesos desalineados.
 
 ## Programas y ROM de hardware
 

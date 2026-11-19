@@ -5,6 +5,8 @@ module main_dec_tb;
   imm_src_t    imm_src;
   result_src_t result_src;
   alu_dec_op_t alu_dec_op;
+  alu_a_src_t  alu_a_src;
+  logic        jalr;
   int          errors = 0;
 
   main_dec dut (.*);
@@ -39,6 +41,19 @@ module main_dec_tb;
     end
   endtask
 
+  task automatic chk_asrc(input string name, input alu_a_src_t e);
+    if (alu_a_src !== e) begin
+      errors++;
+      $display("FAIL %s alu_a_src=%0d", name, alu_a_src);
+    end
+  endtask
+  task automatic chk_jalr(input string name, input logic e);
+    if (jalr !== e) begin
+      errors++;
+      $display("FAIL %s jalr=%b", name, jalr);
+    end
+  endtask
+
   initial begin
     //          nombre   opcode      RW AS MW BR JP
     chk("lw", OPC_LOAD, 1, 1, 0, 0, 0);
@@ -61,6 +76,20 @@ module main_dec_tb;
     chk("jal", OPC_JAL, 1, 0, 0, 0, 1);
     chk_imm("jal", IMM_J);
     chk_res("jal", RES_PC4);
+    chk("lui", OPC_LUI, 1, 1, 0, 0, 0);
+    chk_imm("lui", IMM_U);
+    chk_asrc("lui", ASRC_ZERO);
+    chk_res("lui", RES_ALU);
+    chk("auipc", OPC_AUIPC, 1, 1, 0, 0, 0);
+    chk_imm("auipc", IMM_U);
+    chk_asrc("auipc", ASRC_PC);
+    chk("jalr", OPC_JALR, 1, 1, 0, 0, 0);
+    chk_imm("jalr", IMM_I);
+    chk_res("jalr", RES_PC4);
+    chk_jalr("jalr", 1);
+    chk("addi (jalr=0)", OPC_OPIMM, 1, 1, 0, 0, 0);
+    chk_jalr("addi", 0);
+    chk_asrc("addi", ASRC_RS1);
     chk("invalido", 7'b1111111, 0, 0, 0, 0, 0);  // no debe escribir ni saltar
 
     if (errors == 0) $display("MAIN_DEC: TODAS LAS PRUEBAS PASARON");

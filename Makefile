@@ -1,10 +1,10 @@
 # ---------------------------------------------------------------
 # Makefile - simulacion, lint y generacion de ROM (correr en WSL/Linux)
 #   make lint                      lint del modulo TOP (por defecto: alu)
-#   make sim                       compila y ejecuta el testbench TB (por defecto: alu_tb)
-#   make sim TB=regfile_tb TOP=regfile
+#   make sim TB=regfile_tb         compila y ejecuta un testbench
 #   make sim TB=riscv_soc_tb TOP=riscv_soc ARGS=+trace    (con traza del PC)
-#   make test                      TODA la regresion (modulos + top io_test + top alu_demo)
+#   make test                      TODA la regresion (modulos + top + diferencial contra el ISS)
+#   make test-diff N=200           solo la prueba diferencial (N programas aleatorios)
 #   make rom PROG=alu_demo         ensambla sw/alu_demo.s y genera rtl/imem_rom.sv (HARDWARE)
 #   make clean
 # Al agregar modulos nuevos, anadelos a RTL_SRCS (los packages siempre primero).
@@ -13,9 +13,11 @@
 TOP      ?= alu
 TB       ?= alu_tb
 ROMFILE  ?= rtl/imem_rom.sv
+N        ?= 100
 
 RTL_PKGS := rtl/alu_pkg.sv rtl/rv32i_pkg.sv
-RTL_SRCS := rtl/alu.sv rtl/regfile.sv rtl/imm_ext.sv rtl/main_dec.sv rtl/alu_dec.sv rtl/controller.sv \
+RTL_SRCS := rtl/alu.sv rtl/regfile.sv rtl/imm_ext.sv rtl/main_dec.sv rtl/alu_dec.sv \
+            rtl/branch_unit.sv rtl/lsu.sv rtl/controller.sv \
             rtl/imem.sv rtl/dmem.sv rtl/datapath.sv rtl/riscv_single.sv rtl/riscv_soc.sv \
             rtl/sync2.sv $(ROMFILE) top/top_tn9k.sv
 
@@ -28,15 +30,17 @@ RVAS    ?= riscv64-unknown-elf-as
 RVOBJC  ?= riscv64-unknown-elf-objcopy
 PROG    ?= alu_demo
 
-.PHONY: lint sim test test-core test-top test-demo rom clean
+.PHONY: lint build sim test test-core test-top test-demo test-diff rom clean
 
 lint:
 	verilator --lint-only $(VFLAGS) --top-module $(TOP) $(RTL_PKGS) $(RTL_SRCS)
 
-sim:
+build:
 	mkdir -p $(BUILD)
 	verilator --binary --timing $(VFLAGS) --top-module $(TB) \
 		$(RTL_PKGS) $(RTL_SRCS) tb/$(TB).sv -Mdir $(BUILD)
+
+sim: build
 	$(BUILD)/V$(TB) $(ARGS)
 
 sw/%.hex: sw/%.s
@@ -50,9 +54,10 @@ rom: sw/$(PROG).hex
 
 # --- Regresion ---
 TESTS := alu_tb:alu regfile_tb:regfile imm_ext_tb:imm_ext main_dec_tb:main_dec \
-         alu_dec_tb:alu_dec riscv_soc_tb:riscv_soc
+         alu_dec_tb:alu_dec branch_unit_tb:branch_unit lsu_tb:lsu mem_tb:lsu \
+         riscv_soc_tb:riscv_soc
 
-test: test-core test-top test-demo
+test: test-core test-top $(if $(wildcard tb/top_alu_demo_tb.sv),test-demo) $(if $(wildcard sw/difftest.py),test-diff)
 
 test-core:
 	@for t in $(TESTS); do \
@@ -71,6 +76,13 @@ test-demo: sw/alu_demo.hex
 	@python3 sw/hex2rom.py sw/alu_demo.hex /tmp/rv32i_sc/rom_demo.sv >/dev/null
 	@$(MAKE) --no-print-directory sim TB=top_alu_demo_tb TOP=top_tn9k ROMFILE=/tmp/rv32i_sc/rom_demo.sv 2>&1 \
 		| grep -E "PASARON|FAIL|errores|%Error|%Warning" || echo "top_alu_demo_tb: SIN RESULTADO"
+
+# Prueba diferencial: el RTL contra un simulador de referencia en Python (sw/rv32i_iss.py)
+test-diff:
+	@mkdir -p /tmp/rv32i_sc
+	@$(MAKE) --no-print-directory build TB=core_dump_tb TOP=riscv_soc > /tmp/rv32i_sc/build_dump.log 2>&1 \
+		|| { cat /tmp/rv32i_sc/build_dump.log; exit 1; }
+	@python3 sw/difftest.py --bin /tmp/rv32i_sc/core_dump_tb/Vcore_dump_tb --rand $(N)
 
 clean:
 	rm -rf /tmp/rv32i_sc
