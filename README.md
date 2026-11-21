@@ -27,6 +27,7 @@ Gowin GW1NR-9 (Sipeed Tang Nano 9K), basada en la microarquitectura monociclo de
 | I/O mapeado a memoria (switches/LEDs) | `rtl/riscv_soc.sv` | Hecho, probado en simulación |
 | Sincronizador de entradas      | `rtl/sync2.sv`         | Hecho |
 | ROM de hardware (generada)     | `rtl/imem_hw.sv`       | Generada desde `sw/io_test.s` con `make rom` |
+| Cargador de programas por UART | `rtl/boot_loader.sv`, `rtl/uart_rx.sv`, `rtl/uart_tx.sv`, `sw/upload.py` | Hecho, probado en simulación (falta probar en la placa) |
 | Top de la placa                | `top/top_tn9k.sv`      | Hecho; `io_test` verificado en la FPGA |
 
 ## Estructura
@@ -54,6 +55,22 @@ simulador de referencia en Python (RV32I completo).
 Las memorias grandes de la FPGA (BSRAM) leen de forma **síncrona**, pero un monociclo necesita el dato en el mismo ciclo.
 - **Instrucciones:** se entrega a la memoria la dirección del PC *siguiente*, así la instrucción llega registrada justo cuando el PC se actualiza. Sin costo en ciclos.
 - **Datos:** la dirección de un load sale de la ALU en el mismo ciclo, así que el dato llega un ciclo después: **los loads tardan 2 ciclos** (el resto, 1). Los stores siguen en 1.
+
+## Cargar programas por UART (sin resintetizar)
+
+Un cargador en hardware (`boot_loader.sv`, con `uart_rx.sv` y `uart_tx.sv`) escribe en las memorias de
+instrucciones y de datos mientras la CPU está detenida. Al encender corre el programa del bitstream;
+al recibir un paquete, la CPU se detiene, y se suelta con la orden de ejecutar. Los LED de la placa:
+[0] latido, [1] reset, [2] cargando.
+
+```bash
+make sw/io_echo.hex                                    # ensamblar un programa
+py -m pip install pyserial                             # (una vez; en Windows)
+py sw\upload.py COM5 sw\io_echo.hex                    # cargar y ejecutar
+py sw\upload.py COM5 sw\prog.hex --dmem sw\datos.hex   # programa + datos en la RAM
+```
+El puerto COM es el segundo del depurador USB de la placa (el primero es JTAG). Desde WSL no se ve el
+puerto sin `usbipd`: ejecuta `upload.py` con el Python de Windows. Protocolo: ver cabecera de `boot_loader.sv`.
 
 ## Verificación (hito 2: RV32I completo)
 

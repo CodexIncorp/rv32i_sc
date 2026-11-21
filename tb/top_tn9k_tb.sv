@@ -7,6 +7,7 @@ module top_tn9k_tb;
   wire [3:0] sw_op_pin = 4'hF;  // OP = 0 (sin uso en io_test)
   logic [8:0] led0, led1;
   logic [5:0] bled0, bled1;
+  wire txd0, txd1;
   int errors = 0;
 
   top_tn9k #(
@@ -18,6 +19,8 @@ module top_tn9k_tb;
       .sw_a(sw_a_pin),
       .sw_b(sw_b_pin),
       .sw_op(sw_op_pin),
+      .uart_rxd(1'b1),
+      .uart_txd(txd0),
       .led_ext(led0),
       .led_board(bled0)
   );
@@ -30,6 +33,8 @@ module top_tn9k_tb;
       .sw_a(sw_a_pin),
       .sw_b(sw_b_pin),
       .sw_op(sw_op_pin),
+      .uart_rxd(1'b1),
+      .uart_txd(txd1),
       .led_ext(led1),
       .led_board(bled1)
   );

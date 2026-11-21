@@ -14,13 +14,17 @@ module riscv_soc #(
     reset,
     // memoria de instrucciones (externa)
     output logic [31:0] pc,
-    output logic [31:0] imem_addr,   // direccion para la memoria de instrucciones (sincrona)
-    input  logic [31:0] instr,       // instruccion, registrada
+    output logic [31:0] imem_addr,      // direccion para la memoria de instrucciones (sincrona)
+    input  logic [31:0] instr,          // instruccion, registrada
     // perifericos (ya sincronizados con clk)
     input  logic [ 7:0] sw_a,
     sw_b,
     input  logic [ 3:0] sw_op,
     output logic [ 8:0] leds,
+    // carga de la RAM de datos por el cargador UART (el procesador esta detenido mientras tanto)
+    input  logic        ld_dmem_we,
+    input  logic [15:0] ld_dmem_waddr,  // indice de palabra
+    input  logic [31:0] ld_dmem_wdata,
     // depuracion
     output logic [31:0] write_data,
     data_addr,
@@ -63,13 +67,15 @@ module riscv_soc #(
   );
 
   // ---- RAM ----
+  logic ld_ok;
+  assign ld_ok = ld_dmem_we && (ld_dmem_waddr < 16'(RAM_WORDS));      // ignora escrituras fuera de rango
   dmem #(
       .DEPTH(RAM_WORDS)
   ) dm (
       .clk,
-      .we(we & {4{~is_io}}),
-      .a (data_addr),
-      .wd(wdata_al),
+      .we(ld_ok ? 4'hF : (we & {4{~is_io}})),
+      .a (ld_ok ? {14'd0, ld_dmem_waddr, 2'b00} : data_addr),
+      .wd(ld_ok ? ld_dmem_wdata : wdata_al),
       .rd(ram_rdata)
   );
 

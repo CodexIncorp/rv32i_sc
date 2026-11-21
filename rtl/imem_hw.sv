@@ -2,8 +2,12 @@
 // Para cambiar de programa:  make rom PROG=<nombre>
 module imem_hw (
     input  logic        clk,
-    input  logic [31:0] addr,  // direccion en bytes (la del ciclo SIGUIENTE)
-    output logic [31:0] rdata  // instruccion, registrada
+    input  logic [31:0] addr,   // direccion en bytes (la del ciclo SIGUIENTE)
+    output logic [31:0] rdata,  // instruccion, registrada
+    // escritura por el cargador UART (procesador detenido)
+    input  logic        we,
+    input  logic [15:0] waddr,  // indice de palabra
+    input  logic [31:0] wdata
 );
   logic [31:0] mem[1023:0];
 
@@ -16,5 +20,8 @@ module imem_hw (
     mem[4] = 32'hFF1FF06F;
   end
 
-  always_ff @(posedge clk) rdata <= mem[addr[11:2]];
+  always_ff @(posedge clk) begin
+    if (we && waddr < 16'd1024) mem[waddr[9:0]] <= wdata;
+    rdata <= mem[addr[11:2]];
+  end
 endmodule

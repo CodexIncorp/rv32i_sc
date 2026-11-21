@@ -8,6 +8,7 @@
         <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/alu.sv" type="file.verilog" enable="1"/>
         <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/alu_dec.sv" type="file.verilog" enable="1"/>
         <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/alu_pkg.sv" type="file.verilog" enable="1"/>
+        <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/boot_loader.sv" type="file.verilog" enable="1"/>
         <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/branch_unit.sv" type="file.verilog" enable="1"/>
         <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/controller.sv" type="file.verilog" enable="1"/>
         <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/datapath.sv" type="file.verilog" enable="1"/>
@@ -22,6 +23,8 @@
         <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/riscv_soc.sv" type="file.verilog" enable="1"/>
         <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/rv32i_pkg.sv" type="file.verilog" enable="1"/>
         <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/sync2.sv" type="file.verilog" enable="1"/>
+        <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/uart_rx.sv" type="file.verilog" enable="1"/>
+        <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/uart_tx.sv" type="file.verilog" enable="1"/>
         <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/top/top_tn9k.sv" type="file.verilog" enable="1"/>
         <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/constr/tn9k.cst" type="file.cst" enable="1"/>
         <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/constr/tn9k.sdc" type="file.sdc" enable="1"/>
