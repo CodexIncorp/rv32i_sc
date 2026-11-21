@@ -13,6 +13,7 @@ module main_dec
     output logic              branch,
     output logic              jump,        // jal
     output logic              jalr,        // jalr
+    output logic              is_load,     // lb/lh/lw/lbu/lhu (el nucleo los ejecuta en 2 ciclos)
     output alu_dec_op_t       alu_dec_op
 );
   always_comb begin
@@ -26,6 +27,7 @@ module main_dec
     branch     = 1'b0;
     jump       = 1'b0;
     jalr       = 1'b0;
+    is_load    = 1'b0;
     alu_dec_op = ADEC_ADD;
 
     case (op)
@@ -33,6 +35,7 @@ module main_dec
         reg_write = 1;
         imm_src = IMM_I;
         alu_src = 1;
+        is_load = 1;
         result_src = RES_MEM;
         alu_dec_op = ADEC_ADD;
       end

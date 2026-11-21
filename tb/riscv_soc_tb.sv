@@ -2,7 +2,7 @@
 // exito si se escribe 25 en la direccion 100. Opcion: ./Vriscv_soc_tb +trace
 module riscv_soc_tb;
   logic clk = 0, reset = 1;
-  logic [31:0] write_data, data_addr, pc, instr;
+  logic [31:0] write_data, data_addr, pc, imem_addr, instr;
   logic [8:0] leds;
   logic       mem_write;
   bit         finished = 0;
@@ -11,6 +11,7 @@ module riscv_soc_tb;
       .clk,
       .reset,
       .pc,
+      .imem_addr,
       .instr,
       .sw_a (8'd0),
       .sw_b (8'd0),
@@ -20,11 +21,13 @@ module riscv_soc_tb;
       .data_addr,
       .mem_write
   );
-  imem #(
+  imem_sync #(
+      .WORDS(64),
       .INIT_FILE("sw/riscvtest.hex")
   ) im (
-      .a (pc),
-      .rd(instr)
+      .clk,
+      .addr (imem_addr),
+      .rdata(instr)
   );
 
   initial forever #5 clk = ~clk;

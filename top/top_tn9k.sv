@@ -1,11 +1,12 @@
 // Top de la placa Tang Nano 9K: reloj, reset, switches, LEDs y el procesador.
 // Es el UNICO archivo que conoce los pines y su polaridad.
 module top_tn9k #(
-    parameter int CLK_DIV_LOG2   = 2,   // CPU a 27 MHz / 2^N (0 = sin dividir). Empezar lento.
-    parameter int POR_BITS       = 16,  // reset al encender: 2^POR_BITS ciclos de 27 MHz
-    parameter bit RST_ACTIVE_LOW = 1,   // boton de reset: 1 = activo en bajo
-    parameter bit SW_ACTIVE_LOW  = 1,   // DIP a GND con pull-up interno: "ON" lee 0
-    parameter bit LED_ACTIVE_LOW = 0    // LEDs externos: 0 = el pin en alto enciende
+    parameter int CLK_DIV_LOG2   = 2,     // CPU a 27 MHz / 2^N (0 = sin dividir). Empezar lento.
+    parameter int RAM_WORDS      = 1024,  // RAM de datos: 1024 palabras = 4 KiB
+    parameter int POR_BITS       = 16,    // reset al encender: 2^POR_BITS ciclos de 27 MHz
+    parameter bit RST_ACTIVE_LOW = 1,     // boton de reset: 1 = activo en bajo
+    parameter bit SW_ACTIVE_LOW  = 1,     // DIP a GND con pull-up interno: "ON" lee 0
+    parameter bit LED_ACTIVE_LOW = 0      // LEDs externos: 0 = el pin en alto enciende
 ) (
     input  logic       clk,       // 27 MHz
     input  logic       rst_btn,
@@ -54,14 +55,17 @@ module top_tn9k #(
   );
 
   // ---------------- procesador + memoria de instrucciones ----------------
-  logic [31:0] pc, instr, dbg_wdata, dbg_addr;
+  logic [31:0] pc, imem_addr, instr, dbg_wdata, dbg_addr;
   logic [8:0] leds;
   logic       dbg_we;
 
-  riscv_soc soc (
+  riscv_soc #(
+      .RAM_WORDS(RAM_WORDS)
+  ) soc (
       .clk(cpu_clk),
       .reset,
       .pc,
+      .imem_addr,
       .instr,
       .sw_a(sw_clean[7:0]),
       .sw_b(sw_clean[15:8]),
@@ -72,9 +76,10 @@ module top_tn9k #(
       .mem_write(dbg_we)
   );
 
-  imem_rom rom (
-      .a (pc),
-      .rd(instr)
+  imem_hw rom (
+      .clk  (cpu_clk),
+      .addr (imem_addr),
+      .rdata(instr)
   );
 
   // ---------------- salidas ----------------

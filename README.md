@@ -14,8 +14,8 @@ Gowin GW1NR-9 (Sipeed Tang Nano 9K), basada en la microarquitectura monociclo de
 | ALU de 32 bits                 | `rtl/alu.sv`           | Hecho, probado en simulación |
 | Banco de registros             | `rtl/regfile.sv`       | Hecho, probado en simulación |
 | Extensor de inmediatos (I,S,B,J,U) | `rtl/imm_ext.sv`  | Hecho, probado en simulación |
-| Memoria de instrucciones       | `rtl/imem.sv`          | Hecho (ROM de 64 palabras) |
-| Memoria de datos               | `rtl/dmem.sv`          | Hecho (RAM de 64 palabras) |
+| Memoria de instrucciones (BSRAM, síncrona) | `rtl/imem_hw.sv` (generado) / `rtl/imem_sync.sv` (simulación) | Hecho: 1024 palabras = 4 KiB, ampliable |
+| Memoria de datos (BSRAM, síncrona)  | `rtl/dmem.sv`    | Hecho: 4 KiB en el top (parámetro `RAM_WORDS`) |
 | Decodificador principal (RV32I completo) | `rtl/main_dec.sv` | Hecho, probado en simulación |
 | Decodificador de ALU           | `rtl/alu_dec.sv`       | Hecho, probado en simulación |
 | Unidad de control              | `rtl/controller.sv`    | Hecha (verificada con el núcleo completo) |
@@ -26,7 +26,7 @@ Gowin GW1NR-9 (Sipeed Tang Nano 9K), basada en la microarquitectura monociclo de
 | Sistema (núcleo + memorias)    | `rtl/riscv_soc.sv`     | Hecho: **hito 1 superado** (`riscvtest` escribe 25 en [100]) |
 | I/O mapeado a memoria (switches/LEDs) | `rtl/riscv_soc.sv` | Hecho, probado en simulación |
 | Sincronizador de entradas      | `rtl/sync2.sv`         | Hecho |
-| ROM de hardware (generada)     | `rtl/imem_rom.sv`      | Generada desde `sw/io_test.s` |
+| ROM de hardware (generada)     | `rtl/imem_hw.sv`       | Generada desde `sw/io_test.s` con `make rom` |
 | Top de la placa                | `top/top_tn9k.sv`      | Hecho; `io_test` verificado en la FPGA |
 
 ## Estructura
@@ -49,6 +49,12 @@ rv32i_sc/
 escribe 25 en la dirección 100. `python3 sw/rv32i_iss.py sw/riscvtest.hex` lo ejecuta en el
 simulador de referencia en Python (RV32I completo).
 
+## Memoria (hito 3)
+
+Las memorias grandes de la FPGA (BSRAM) leen de forma **síncrona**, pero un monociclo necesita el dato en el mismo ciclo.
+- **Instrucciones:** se entrega a la memoria la dirección del PC *siguiente*, así la instrucción llega registrada justo cuando el PC se actualiza. Sin costo en ciclos.
+- **Datos:** la dirección de un load sale de la ALU en el mismo ciclo, así que el dato llega un ciclo después: **los loads tardan 2 ciclos** (el resto, 1). Los stores siguen en 1.
+
 ## Verificación (hito 2: RV32I completo)
 
 `make test` ejecuta: pruebas unitarias de cada módulo, el top con `io_test` y `alu_demo`, y una
@@ -63,12 +69,12 @@ Para no depender de rutas de archivo en Gowin (`$readmemh`), el hardware usa una
 
 ```bash
 sudo apt install binutils-riscv64-unknown-elf      # ensamblador RISC-V (una vez)
-make rom PROG=alu_demo      # sw/alu_demo.s -> sw/alu_demo.hex -> rtl/imem_rom.sv  (ROM del HARDWARE)
+make rom PROG=io_test       # sw/io_test.s -> sw/io_test.hex -> rtl/imem_hw.sv  (memoria de instrucciones del HARDWARE)
 make test                   # regresión completa (las pruebas del top usan ROM temporal: no tocan imem_rom.sv)
 ```
 
 `rtl/imem_rom.sv` es un archivo generado: no se edita a mano. En el proyecto de Gowin se añade
-**`imem_rom.sv` y NO `imem.sv`** (este último, con `$readmemh`, es solo para los testbenches).
+**`imem_hw.sv` y NO `imem_sync.sv`** (este último, con `$readmemh`, es solo para los testbenches).
 
 Programas disponibles en `sw/`:
 
@@ -122,7 +128,7 @@ Salida esperada de la ALU: `ALU: TODAS LAS PRUEBAS PASARON`.
 2. Dispositivo: **GW1NR-LV9QN88PC6/I5**, versión C (confirmar en la placa).
 3. Project → Configuration → Synthesize → lenguaje **SystemVerilog 2017**.
 4. Añadir archivos **por referencia** (sin copiarlos), con los packages primero
-   (`alu_pkg.sv`, `rv32i_pkg.sv`): `rtl/*.sv` **excepto `imem.sv`**, `top/top_tn9k.sv`,
+   (`alu_pkg.sv`, `rv32i_pkg.sv`): `rtl/*.sv` **excepto `imem_sync.sv`**, `top/top_tn9k.sv`,
    y `constr/tn9k.cst` / `constr/tn9k.sdc`.
 5. No añadir nada de `tb/`.
 6. Marcar `top_tn9k` como Top Module.

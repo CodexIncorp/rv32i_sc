@@ -5,20 +5,21 @@
 #   make sim TB=riscv_soc_tb TOP=riscv_soc ARGS=+trace    (con traza del PC)
 #   make test                      TODA la regresion (modulos + top + diferencial contra el ISS)
 #   make test-diff N=200           solo la prueba diferencial (N programas aleatorios)
-#   make rom PROG=alu_demo         ensambla sw/alu_demo.s y genera rtl/imem_rom.sv (HARDWARE)
+#   make rom PROG=io_test          ensambla sw/io_test.s y genera rtl/imem_hw.sv (HARDWARE)
 #   make clean
 # Al agregar modulos nuevos, anadelos a RTL_SRCS (los packages siempre primero).
 # Las pruebas del top usan una ROM temporal en /tmp: NO tocan rtl/imem_rom.sv.
 # ---------------------------------------------------------------
 TOP      ?= alu
 TB       ?= alu_tb
-ROMFILE  ?= rtl/imem_rom.sv
+ROMFILE  ?= rtl/imem_hw.sv
 N        ?= 100
+WORDS    ?= 1024          # tamano de la memoria de instrucciones del hardware (palabras)
 
 RTL_PKGS := rtl/alu_pkg.sv rtl/rv32i_pkg.sv
 RTL_SRCS := rtl/alu.sv rtl/regfile.sv rtl/imm_ext.sv rtl/main_dec.sv rtl/alu_dec.sv \
             rtl/branch_unit.sv rtl/lsu.sv rtl/controller.sv \
-            rtl/imem.sv rtl/dmem.sv rtl/datapath.sv rtl/riscv_single.sv rtl/riscv_soc.sv \
+            rtl/imem_sync.sv rtl/dmem.sv rtl/datapath.sv rtl/riscv_single.sv rtl/riscv_soc.sv \
             rtl/sync2.sv $(ROMFILE) top/top_tn9k.sv
 
 BUILD    := /tmp/rv32i_sc/$(TB)
@@ -28,7 +29,7 @@ VFLAGS   := -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL -Wno-UNUSEDPARAM
 # Requiere:  sudo apt install binutils-riscv64-unknown-elf
 RVAS    ?= riscv64-unknown-elf-as
 RVOBJC  ?= riscv64-unknown-elf-objcopy
-PROG    ?= alu_demo
+PROG    ?= io_test
 
 .PHONY: lint build sim test test-core test-top test-demo test-diff rom clean
 
@@ -50,7 +51,7 @@ sw/%.hex: sw/%.s
 	python3 sw/bin2hex.py /tmp/rv32i_sc/$*.bin > $@
 
 rom: sw/$(PROG).hex
-	python3 sw/hex2rom.py sw/$(PROG).hex rtl/imem_rom.sv
+	python3 sw/hex2bram.py sw/$(PROG).hex rtl/imem_hw.sv --words $(WORDS)
 
 # --- Regresion ---
 TESTS := alu_tb:alu regfile_tb:regfile imm_ext_tb:imm_ext main_dec_tb:main_dec \
@@ -67,13 +68,13 @@ test-core:
 
 test-top: sw/io_test.hex
 	@mkdir -p /tmp/rv32i_sc
-	@python3 sw/hex2rom.py sw/io_test.hex /tmp/rv32i_sc/rom_io.sv >/dev/null
+	@python3 sw/hex2bram.py sw/io_test.hex /tmp/rv32i_sc/rom_io.sv --words 64 >/dev/null
 	@$(MAKE) --no-print-directory sim TB=top_tn9k_tb TOP=top_tn9k ROMFILE=/tmp/rv32i_sc/rom_io.sv 2>&1 \
 		| grep -E "PASARON|FAIL|errores|%Error|%Warning" || echo "top_tn9k_tb: SIN RESULTADO"
 
 test-demo: sw/alu_demo.hex
 	@mkdir -p /tmp/rv32i_sc
-	@python3 sw/hex2rom.py sw/alu_demo.hex /tmp/rv32i_sc/rom_demo.sv >/dev/null
+	@python3 sw/hex2bram.py sw/alu_demo.hex /tmp/rv32i_sc/rom_demo.sv --words 64 >/dev/null
 	@$(MAKE) --no-print-directory sim TB=top_alu_demo_tb TOP=top_tn9k ROMFILE=/tmp/rv32i_sc/rom_demo.sv 2>&1 \
 		| grep -E "PASARON|FAIL|errores|%Error|%Warning" || echo "top_alu_demo_tb: SIN RESULTADO"
 

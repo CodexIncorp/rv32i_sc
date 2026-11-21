@@ -17,7 +17,8 @@ module controller
     output alu_a_src_t        alu_a_src,
     output logic              reg_write,
     output imm_src_t          imm_src,
-    output alu_op_t           alu_control
+    output alu_op_t           alu_control,
+    output logic              is_load
 );
   logic branch, jump, jalr, taken;
   alu_dec_op_t alu_dec_op;
@@ -33,6 +34,7 @@ module controller
       .branch,
       .jump,
       .jalr,
+      .is_load,
       .alu_dec_op
   );
 

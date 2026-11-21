@@ -1,6 +1,9 @@
-// Memoria de datos (RAM): 4 bancos de byte, lectura combinacional, escritura sincrona por byte.
+// Memoria de datos (RAM): 4 bancos de byte, escritura y LECTURA SINCRONAS (se infiere como BSRAM).
+// El dato leido aparece registrado: llega un ciclo despues de presentar la direccion
+// (por eso el nucleo ejecuta los loads en 2 ciclos). Lectura "primero lee": un acceso que lee y escribe
+// la misma direccion en el mismo ciclo devuelve el valor anterior.
 module dmem #(
-    parameter int DEPTH = 64  // palabras de 32 bits
+    parameter int DEPTH = 64  // palabras de 32 bits (potencia de 2)
 ) (
     input  logic        clk,
     input  logic [ 3:0] we,   // habilitador por byte
@@ -19,9 +22,10 @@ module dmem #(
         for (int k = 0; k < DEPTH; k++) mem[k] = 8'd0;
       end
 
-      always_ff @(posedge clk) if (we[i]) mem[a[AW+1:2]] <= wd[8*i+:8];
-
-      assign rd[8*i+:8] = mem[a[AW+1:2]];
+      always_ff @(posedge clk) begin
+        if (we[i]) mem[a[AW+1:2]] <= wd[8*i+:8];
+        rd[8*i+:8] <= mem[a[AW+1:2]];
+      end
     end
   endgenerate
 endmodule

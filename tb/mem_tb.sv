@@ -1,4 +1,4 @@
-// lsu + dmem contra un modelo de memoria por bytes: miles de stores/loads aleatorios (sb/sh/sw, lb/lbu/lh/lhu/lw).
+// lsu + dmem (lectura sincrona) contra un modelo de memoria por bytes: miles de stores/loads aleatorios (sb/sh/sw, lb/lbu/lh/lhu/lw).
 module mem_tb;
   logic clk = 0, mem_write = 0;
   logic [2:0] funct3 = 0;
@@ -54,7 +54,8 @@ module mem_tb;
     funct3 = f;
     addr = a;
     mem_write = 0;
-    #1;
+    @(posedge clk);
+    #1;  // lectura sincrona: el dato llega un ciclo despues
     bb = model[a];
     hh = {model[(a&32'h3E)+1], model[a&32'h3E]};
     case (f)

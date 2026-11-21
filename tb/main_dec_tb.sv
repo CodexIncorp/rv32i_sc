@@ -6,8 +6,8 @@ module main_dec_tb;
   result_src_t result_src;
   alu_dec_op_t alu_dec_op;
   alu_a_src_t  alu_a_src;
-  logic        jalr;
-  int          errors = 0;
+  logic jalr, is_load;
+  int errors = 0;
 
   main_dec dut (.*);
 
@@ -54,15 +54,24 @@ module main_dec_tb;
     end
   endtask
 
+  task automatic chk_load(input string name, input logic e);
+    if (is_load !== e) begin
+      errors++;
+      $display("FAIL %s is_load=%b", name, is_load);
+    end
+  endtask
+
   initial begin
     //          nombre   opcode      RW AS MW BR JP
     chk("lw", OPC_LOAD, 1, 1, 0, 0, 0);
     chk_imm("lw", IMM_I);
     chk_res("lw", RES_MEM);
     chk_aop("lw", ADEC_ADD);
+    chk_load("lw", 1);
     chk("sw", OPC_STORE, 0, 1, 1, 0, 0);
     chk_imm("sw", IMM_S);
     chk_aop("sw", ADEC_ADD);
+    chk_load("sw", 0);
     chk("R", OPC_OP, 1, 0, 0, 0, 0);
     chk_res("R", RES_ALU);
     chk_aop("R", ADEC_FUNCT);

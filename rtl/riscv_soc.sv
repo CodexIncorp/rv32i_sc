@@ -2,17 +2,20 @@
 // La memoria de instrucciones queda FUERA (la instancia el top o el testbench).
 //
 // Mapa de memoria de datos:
-//   0x00000000 - ...   RAM (se repite si se pasa de su tamano)
+//   0x00000000 - ...   RAM (RAM_WORDS palabras; se repite si se pasa de su tamano)
 //   0xFFFFFFF0         SW_A  (R)   bits [7:0]
 //   0xFFFFFFF4         SW_B  (R)   bits [7:0]
 //   0xFFFFFFF8         LEDS  (R/W) bits [8:0]
 //   0xFFFFFFFC         SW_OP (R)   bits [3:0]
-module riscv_soc (
+module riscv_soc #(
+    parameter int RAM_WORDS = 64  // RAM de datos, en palabras de 32 bits (potencia de 2)
+) (
     input  logic        clk,
     reset,
     // memoria de instrucciones (externa)
     output logic [31:0] pc,
-    input  logic [31:0] instr,
+    output logic [31:0] imem_addr,   // direccion para la memoria de instrucciones (sincrona)
+    input  logic [31:0] instr,       // instruccion, registrada
     // perifericos (ya sincronizados con clk)
     input  logic [ 7:0] sw_a,
     sw_b,
@@ -32,6 +35,7 @@ module riscv_soc (
       .clk,
       .reset,
       .pc,
+      .imem_addr,
       .instr,
       .mem_write,
       .mem_funct3,
@@ -59,7 +63,9 @@ module riscv_soc (
   );
 
   // ---- RAM ----
-  dmem dm (
+  dmem #(
+      .DEPTH(RAM_WORDS)
+  ) dm (
       .clk,
       .we(we & {4{~is_io}}),
       .a (data_addr),

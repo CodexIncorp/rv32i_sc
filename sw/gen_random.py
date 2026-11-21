@@ -44,6 +44,10 @@ def gen(seed):
         v = r.getrandbits(32)
         lines.append(f"li x{x}, {v - (1 << 32) if v >> 31 else v}")
 
+    for w in range(0, 64):                                          # RAM con datos variados: una direccion mal calculada se nota
+        lines.append(f"sw x{1 + w % 15}, {4 * w}(x0)")
+        if w % 5 == 4: lines.append(f"addi x{1 + (w // 5) % 15}, x{1 + (w // 5) % 15}, {r.randint(-2048, 2047)}")
+
     for _ in range(r.randint(60, 160)):
         k = r.random()
         if k < 0.72:
@@ -55,6 +59,18 @@ def gen(seed):
             lines.append(f"{r.choice(BR_OPS)} x{a}, x{b}, {L}")
             lines += [simple() for _ in range(r.randint(1, 3))]
             lines.append(f"{L}:")
+        elif k < 0.92:                                              # acceso con REGISTRO base (rd puede ser el propio base)
+            base = r.randrange(0, 125, 4)
+            lines.append(f"li x27, {base}")
+            op = r.choice(["lw", "lh", "lhu", "lb", "lbu", "sw", "sh", "sb"])
+            step = {"lw": 4, "sw": 4, "lh": 2, "lhu": 2, "sh": 2}.get(op, 1)
+            off = r.randrange(0, 124, step)
+            if op[0] == "l":
+                dst = 27 if r.random() < 0.5 else rd()
+                lines.append(f"{op} x{dst}, {off}(x27)")
+                lines.append(f"add x{rd()}, x{dst}, x{rs()}")             # uso inmediato del dato cargado
+            else:
+                lines.append(f"{op} x{rs()}, {off}(x27)")
         elif k < 0.95:                                              # jal hacia adelante
             L = label()
             lines.append(f"jal x{rd()}, {L}")
