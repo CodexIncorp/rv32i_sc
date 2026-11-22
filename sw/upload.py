@@ -33,7 +33,7 @@ def main():
     ap.add_argument("--chunk", type=int, default=128, help="palabras por paquete")
     ap.add_argument("--no-run", action="store_true")
     ap.add_argument("--dump", help="escribe el flujo de bytes (hex, uno por linea) en vez de usar el puerto")
-    ap.add_argument("--imem-words", type=int, default=1024); ap.add_argument("--dmem-words", type=int, default=1024)
+    ap.add_argument("--imem-words", type=int, default=4096); ap.add_argument("--dmem-words", type=int, default=2048)
     a = ap.parse_args()
     imem_path = a.imem or a.imem_pos
     imem = read_words(imem_path) if imem_path else []

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Simulador de referencia (ISS) de RV32I, escrito desde la tabla B.1 del libro.
-Modela el MISMO sistema que el RTL: ROM de hasta 1024 palabras, RAM de 64 palabras (se repite),
+Modela el MISMO sistema que el RTL: ROM de hasta 1024 palabras, RAM de 2048 palabras (se repite),
 LEDs en 0xFFFFFFF8, switches leyendo 0. Imprime en el formato que usa core_dump_tb:
   P <pc>        un pc por instruccion ejecutada (la instruccion de bucle final, una vez)
   R xN <valor>  registros finales      M <i> <valor>  RAM final      L <leds>
@@ -16,12 +16,13 @@ def sx(v, bits):
     return v - (1 << bits) if v >> (bits - 1) else v
 
 class ISS:
-    RAM_WORDS, ROM_WORDS = 64, 1024
+    RAM_WORDS, ROM_WORDS = 2048, 4096          # igual que core_dump_tb: RAM 8 KiB, instrucciones 16 KiB
 
-    def __init__(self, words):
+    def __init__(self, words, dwords=None, junk=False):
         self.rom = list(words)
         self.reg = [0] * 32
-        self.ram = [0] * self.RAM_WORDS
+        self.ram = [0xDEADBEEF if junk else 0] * self.RAM_WORDS       # junk: la RAM empieza con basura
+        for i, w in enumerate(dwords or []): self.ram[i] = w
         self.leds = 0
         self.pc = 0
         self.trace = []
@@ -100,7 +101,7 @@ class ISS:
         self.pc = npc
         return done
 
-    def run(self, max_steps=20000):
+    def run(self, max_steps=400000):
         for _ in range(max_steps):
             if self.step(): return
         self.timeout = True
@@ -108,7 +109,7 @@ class ISS:
     def dump(self):
         out = [f"P {p:08x}" for p in self.trace]
         out += [f"R x{r} {self.reg[r]:08x}" for r in range(1, 32)]
-        out += [f"M {w} {self.ram[w]:08x}" for w in range(self.RAM_WORDS)]
+        out += [f"M {w} {self.ram[w]:08x}" for w in range(self.RAM_WORDS) if self.ram[w]]   # solo palabras distintas de cero
         out.append(f"L {self.leds:03x}")
         if self.timeout: out.append("TIMEOUT")
         return out
@@ -117,6 +118,10 @@ def load_hex(path):
     return [int(l.strip(), 16) for l in open(path) if l.strip()]
 
 if __name__ == "__main__":
-    iss = ISS(load_hex(sys.argv[1]))
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("hex"); ap.add_argument("--dmem"); ap.add_argument("--junk", action="store_true")
+    a = ap.parse_args()
+    iss = ISS(load_hex(a.hex), load_hex(a.dmem) if a.dmem else None, a.junk)
     iss.run()
     print("\n".join(iss.dump()))

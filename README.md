@@ -14,8 +14,8 @@ Gowin GW1NR-9 (Sipeed Tang Nano 9K), basada en la microarquitectura monociclo de
 | ALU de 32 bits                 | `rtl/alu.sv`           | Hecho, probado en simulación |
 | Banco de registros             | `rtl/regfile.sv`       | Hecho, probado en simulación |
 | Extensor de inmediatos (I,S,B,J,U) | `rtl/imm_ext.sv`  | Hecho, probado en simulación |
-| Memoria de instrucciones (BSRAM, síncrona) | `rtl/imem_hw.sv` (generado) / `rtl/imem_sync.sv` (simulación) | Hecho: 1024 palabras = 4 KiB, ampliable |
-| Memoria de datos (BSRAM, síncrona)  | `rtl/dmem.sv`    | Hecho: 4 KiB en el top (parámetro `RAM_WORDS`) |
+| Memoria de instrucciones (BSRAM, síncrona) | `rtl/imem_hw.sv` (generado) / `rtl/imem_sync.sv` (simulación) | Hecho: 4096 palabras = 16 KiB (`make rom WORDS=...`) |
+| Memoria de datos (BSRAM, síncrona)  | `rtl/dmem.sv`    | Hecho: 8 KiB en el top (parámetro `RAM_WORDS` = 2048) |
 | Decodificador principal (RV32I completo) | `rtl/main_dec.sv` | Hecho, probado en simulación |
 | Decodificador de ALU           | `rtl/alu_dec.sv`       | Hecho, probado en simulación |
 | Unidad de control              | `rtl/controller.sv`    | Hecha (verificada con el núcleo completo) |
@@ -71,6 +71,21 @@ py sw\upload.py COM5 sw\prog.hex --dmem sw\datos.hex   # programa + datos en la 
 ```
 El puerto COM es el segundo del depurador USB de la placa (el primero es JTAG). Desde WSL no se ve el
 puerto sin `usbipd`: ejecuta `upload.py` con el Python de Windows. Protocolo: ver cabecera de `boot_loader.sv`.
+
+## Programas en C (hito 4)
+
+```bash
+sudo apt install gcc-riscv64-unknown-elf              # una vez, en WSL
+make sw/c/c_io.imem.hex sw/c/c_io.dmem.hex             # compila sw/c/c_io.c  (imem = codigo, dmem = constantes y datos)
+py sw\upload.py COM5 sw\c\c_io.imem.hex --dmem sw\c\c_io.dmem.hex
+```
+- `sw/c/link.ld`: arquitectura Harvard. Código en la memoria de instrucciones (16 KiB, desde 0); `.rodata`, `.data`,
+  `.bss` y la pila en la RAM de datos (8 KiB, desde 0; la pila arranca al final). Si cambias `WORDS` / `RAM_WORDS`, cambia `LENGTH` aquí.
+- `sw/c/crt0.S`: pila, pone `.bss` a cero (la RAM conserva restos del programa anterior) y llama a `main`.
+- `sw/c/hw.h`: registros de los periféricos (`SW_A`, `SW_B`, `LEDS`, `SW_OP`) y `HALT()`.
+- `sw/c/rt.c`: `memcpy`, `memset`, `memmove`, `memcmp`. La multiplicación y la división las pone `libgcc` (software, RV32I no las tiene en hardware).
+- `sw/c/t_c_lang.c`: prueba autoverificable de lo que genera el compilador (`make test-diff` la ejecuta a -O2 y -O0).
+- Constantes y tablas (`const`) van a la RAM de datos: se cargan con `--dmem`. Sin `long long` en bucles críticos: es lento.
 
 ## Verificación (hito 2: RV32I completo)
 

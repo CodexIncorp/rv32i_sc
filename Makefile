@@ -14,7 +14,7 @@ TOP      ?= alu
 TB       ?= alu_tb
 ROMFILE  ?= rtl/imem_hw.sv
 N        ?= 100
-WORDS    ?= 1024          # tamano de la memoria de instrucciones del hardware (palabras)
+WORDS    ?= 4096          # tamano de la memoria de instrucciones del hardware (palabras): 16 KiB
 
 RTL_PKGS := rtl/alu_pkg.sv rtl/rv32i_pkg.sv
 RTL_SRCS := rtl/alu.sv rtl/regfile.sv rtl/imm_ext.sv rtl/main_dec.sv rtl/alu_dec.sv \
@@ -32,6 +32,7 @@ RVOBJC  ?= riscv64-unknown-elf-objcopy
 PROG    ?= io_test
 
 .PHONY: lint build sim test test-core test-top test-demo test-diff test-boot rom clean
+.PRECIOUS: sw/c/%.elf
 
 lint:
 	verilator --lint-only $(VFLAGS) --top-module $(TOP) $(RTL_PKGS) $(RTL_SRCS)
@@ -52,6 +53,32 @@ sw/%.hex: sw/%.s
 
 rom: sw/$(PROG).hex
 	python3 sw/hex2bram.py sw/$(PROG).hex rtl/imem_hw.sv --words $(WORDS)
+
+# --- Programas en C (sw/c) ---
+# Requiere:  sudo apt install gcc-riscv64-unknown-elf
+#   make sw/c/c_io.imem.hex sw/c/c_io.dmem.hex     ->  luego:  py sw\upload.py COM5 sw\c\c_io.imem.hex --dmem sw\c\c_io.dmem.hex
+RVCC      ?= riscv64-unknown-elf-gcc
+CFLAGS_RV := -march=rv32i -mabi=ilp32 -ffreestanding -nostdlib -nostartfiles -fno-pic -mno-relax \
+             -msmall-data-limit=0 -Wall -Wextra -fno-tree-loop-distribute-patterns
+LDFLAGS_RV := -T sw/c/link.ld -Wl,--gc-sections
+CDEPS     := sw/c/rt.c sw/c/crt0.S sw/c/link.ld sw/c/hw.h
+
+sw/c/%_O0.elf: sw/c/%.c $(CDEPS)
+	$(RVCC) $(CFLAGS_RV) -O0 sw/c/$*.c sw/c/rt.c sw/c/crt0.S $(LDFLAGS_RV) -lgcc -o $@
+
+sw/c/%.elf: sw/c/%.c $(CDEPS)
+	$(RVCC) $(CFLAGS_RV) -O2 sw/c/$*.c sw/c/rt.c sw/c/crt0.S $(LDFLAGS_RV) -lgcc -o $@
+	@riscv64-unknown-elf-size $@
+
+sw/c/%.imem.hex: sw/c/%.elf
+	@mkdir -p /tmp/rv32i_sc
+	riscv64-unknown-elf-objcopy -O binary -j .text $< /tmp/rv32i_sc/$(notdir $*).ibin
+	python3 sw/bin2hex.py /tmp/rv32i_sc/$(notdir $*).ibin > $@
+
+sw/c/%.dmem.hex: sw/c/%.elf
+	@mkdir -p /tmp/rv32i_sc
+	riscv64-unknown-elf-objcopy -O binary -j .rodata -j .data $< /tmp/rv32i_sc/$(notdir $*).dbin
+	python3 sw/bin2hex.py /tmp/rv32i_sc/$(notdir $*).dbin > $@
 
 # --- Regresion ---
 TESTS := alu_tb:alu regfile_tb:regfile imm_ext_tb:imm_ext main_dec_tb:main_dec \

@@ -36,3 +36,8 @@ sw/*.map
 Thumbs.db
 *.swp
 *~
+
+# ---------- C: objetos intermedios ----------
+sw/c/*.elf
+sw/c/*.o
+sw/c/*.hex
