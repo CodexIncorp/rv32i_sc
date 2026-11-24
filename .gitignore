@@ -36,6 +36,7 @@ sw/*.map
 Thumbs.db
 *.swp
 *~
+*.zip
 
 # ---------- C: objetos intermedios ----------
 sw/c/*.elf
