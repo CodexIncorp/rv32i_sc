@@ -8,7 +8,9 @@
         <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/alu.sv" type="file.verilog" enable="1"/>
         <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/alu_dec.sv" type="file.verilog" enable="1"/>
         <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/alu_pkg.sv" type="file.verilog" enable="1"/>
+        <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/boot_copy.sv" type="file.verilog" enable="1"/>
         <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/boot_loader.sv" type="file.verilog" enable="1"/>
+        <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/boot_rom.sv" type="file.verilog" enable="1"/>
         <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/branch_unit.sv" type="file.verilog" enable="1"/>
         <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/controller.sv" type="file.verilog" enable="1"/>
         <File path="C:/Users/Ackwi/Documents/ITTG/S5/Arquitectura de Computadoras/Gowin/rv32i_sc/rtl/datapath.sv" type="file.verilog" enable="1"/>

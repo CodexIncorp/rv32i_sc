@@ -10,9 +10,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MANIFEST = os.path.join(ROOT, "docs", "manifest.json")
 
 # Archivos de versiones anteriores que ya no se usan
-OBSOLETE = ["rtl/imem.sv", "rtl/imem_rom.sv", "sw/hex2rom.py", "sw/ref_iss.py", "alu_1.sv", "rtl/alu_1.sv"]
+OBSOLETE = ["rtl/imem.sv", "rtl/imem_rom.sv", "sw/hex2rom.py", "sw/hex2bram.py", "sw/ref_iss.py", "alu_1.sv", "rtl/alu_1.sv",
+            "docs/alt/imem_hw_lanes.sv"]
 # Generados por make: no se comparan (su contenido depende de lo ultimo que compilaste)
-GENERATED = [r"^sw/.*\.hex$", r"^sw/c/.*\.(hex|elf|o)$", r"^rtl/imem_hw\.sv$", r"/__pycache__/", r"\.pyc$"]
+GENERATED = [r"^sw/.*\.hex$", r"^sw/c/.*\.(hex|elf|o)$", r"^rtl/boot_rom\.sv$", r"/__pycache__/", r"\.pyc$"]
 KEEP_HEX = {"sw/riscvtest.hex", "sw/boot_a_data.hex"}        # estos .hex son fuentes, no generados
 IGNORE_DIRS = ("gowin/", ".git/", "docs/.gitkeep")
 GOWIN_EXCLUDE = {"imem_sync.sv"}                              # solo simulacion

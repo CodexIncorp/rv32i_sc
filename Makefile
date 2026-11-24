@@ -5,22 +5,21 @@
 #   make sim TB=riscv_soc_tb TOP=riscv_soc ARGS=+trace    (con traza del PC)
 #   make test                      TODA la regresion (modulos + top + diferencial contra el ISS)
 #   make test-diff N=200           solo la prueba diferencial (N programas aleatorios)
-#   make rom PROG=io_test          ensambla sw/io_test.s y genera rtl/imem_hw.sv (HARDWARE)
+#   make rom PROG=io_test          ensambla sw/io_test.s y genera rtl/boot_rom.sv (programa por defecto del HARDWARE)
 #   make clean
 # Al agregar modulos nuevos, anadelos a RTL_SRCS (los packages siempre primero).
 # Las pruebas del top usan una ROM temporal en /tmp: NO tocan rtl/imem_rom.sv.
 # ---------------------------------------------------------------
 TOP      ?= alu
 TB       ?= alu_tb
-ROMFILE  ?= rtl/imem_hw.sv
+BOOTROM  ?= rtl/boot_rom.sv
 N        ?= 100
-WORDS    ?= 4096          # tamano de la memoria de instrucciones del hardware (palabras): 16 KiB
 
 RTL_PKGS := rtl/alu_pkg.sv rtl/rv32i_pkg.sv
 RTL_SRCS := rtl/alu.sv rtl/regfile.sv rtl/imm_ext.sv rtl/main_dec.sv rtl/alu_dec.sv \
             rtl/branch_unit.sv rtl/lsu.sv rtl/controller.sv \
             rtl/imem_sync.sv rtl/dmem.sv rtl/datapath.sv rtl/riscv_single.sv rtl/riscv_soc.sv \
-            rtl/sync2.sv rtl/uart_rx.sv rtl/uart_tx.sv rtl/boot_loader.sv $(ROMFILE) top/top_tn9k.sv
+            rtl/sync2.sv rtl/uart_rx.sv rtl/uart_tx.sv rtl/boot_loader.sv rtl/imem_hw.sv rtl/boot_copy.sv $(BOOTROM) top/top_tn9k.sv
 
 BUILD    := /tmp/rv32i_sc/$(TB)
 VFLAGS   := -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL -Wno-UNUSEDPARAM
@@ -47,12 +46,12 @@ sim: build
 
 sw/%.hex: sw/%.s
 	@mkdir -p /tmp/rv32i_sc
-	$(RVAS) -march=rv32i -mabi=ilp32 -o /tmp/rv32i_sc/$*.o $<
-	$(RVOBJC) -O binary -j .text /tmp/rv32i_sc/$*.o /tmp/rv32i_sc/$*.bin
-	python3 sw/bin2hex.py /tmp/rv32i_sc/$*.bin > $@
+	@$(RVAS) -march=rv32i -mabi=ilp32 -o /tmp/rv32i_sc/$*.o $<
+	@$(RVOBJC) -O binary -j .text /tmp/rv32i_sc/$*.o /tmp/rv32i_sc/$*.bin
+	@python3 sw/bin2hex.py /tmp/rv32i_sc/$*.bin > $@
 
 rom: sw/$(PROG).hex
-	python3 sw/hex2bram.py sw/$(PROG).hex rtl/imem_hw.sv --words $(WORDS)
+	python3 sw/hex2boot.py sw/$(PROG).hex rtl/boot_rom.sv
 
 # --- Programas en C (sw/c) ---
 # Requiere:  sudo apt install gcc-riscv64-unknown-elf
@@ -95,23 +94,23 @@ test-core:
 
 test-top: sw/io_test.hex
 	@mkdir -p /tmp/rv32i_sc
-	@python3 sw/hex2bram.py sw/io_test.hex /tmp/rv32i_sc/rom_io.sv --words 64 >/dev/null
-	@$(MAKE) --no-print-directory sim TB=top_tn9k_tb TOP=top_tn9k ROMFILE=/tmp/rv32i_sc/rom_io.sv 2>&1 \
+	@python3 sw/hex2boot.py sw/io_test.hex /tmp/rv32i_sc/rom_io.sv >/dev/null
+	@$(MAKE) --no-print-directory sim TB=top_tn9k_tb TOP=top_tn9k BOOTROM=/tmp/rv32i_sc/rom_io.sv 2>&1 \
 		| grep -E "PASARON|FAIL|errores|%Error|%Warning" || echo "top_tn9k_tb: SIN RESULTADO"
 
 test-demo: sw/alu_demo.hex
 	@mkdir -p /tmp/rv32i_sc
-	@python3 sw/hex2bram.py sw/alu_demo.hex /tmp/rv32i_sc/rom_demo.sv --words 64 >/dev/null
-	@$(MAKE) --no-print-directory sim TB=top_alu_demo_tb TOP=top_tn9k ROMFILE=/tmp/rv32i_sc/rom_demo.sv 2>&1 \
+	@python3 sw/hex2boot.py sw/alu_demo.hex /tmp/rv32i_sc/rom_demo.sv >/dev/null
+	@$(MAKE) --no-print-directory sim TB=top_alu_demo_tb TOP=top_tn9k BOOTROM=/tmp/rv32i_sc/rom_demo.sv 2>&1 \
 		| grep -E "PASARON|FAIL|errores|%Error|%Warning" || echo "top_alu_demo_tb: SIN RESULTADO"
 
 # Cargador UART: el testbench envia los flujos que genera sw/upload.py
 test-boot: sw/boot_a.hex sw/boot_b.hex sw/io_test.hex
 	@mkdir -p /tmp/rv32i_sc
-	@python3 sw/hex2bram.py sw/io_test.hex /tmp/rv32i_sc/rom_boot.sv --words 64 >/dev/null
+	@python3 sw/hex2boot.py sw/io_test.hex /tmp/rv32i_sc/rom_boot.sv >/dev/null
 	@python3 sw/upload.py --dump /tmp/rv32i_sc/s1.mem --imem sw/boot_a.hex --dmem sw/boot_a_data.hex --chunk 2 >/dev/null
 	@python3 sw/upload.py --dump /tmp/rv32i_sc/s2.mem --imem sw/boot_b.hex >/dev/null
-	@$(MAKE) --no-print-directory sim TB=uart_boot_tb TOP=top_tn9k ROMFILE=/tmp/rv32i_sc/rom_boot.sv \
+	@$(MAKE) --no-print-directory sim TB=uart_boot_tb TOP=top_tn9k BOOTROM=/tmp/rv32i_sc/rom_boot.sv \
 		ARGS="+s1=/tmp/rv32i_sc/s1.mem +n1=$$(wc -l < /tmp/rv32i_sc/s1.mem) +s2=/tmp/rv32i_sc/s2.mem +n2=$$(wc -l < /tmp/rv32i_sc/s2.mem)" 2>&1 \
 		| grep -E "PASARON|FAIL|errores|ERROR|%Error|%Warning" || echo "uart_boot_tb: SIN RESULTADO"
 

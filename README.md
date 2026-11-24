@@ -14,7 +14,7 @@ Gowin GW1NR-9 (Sipeed Tang Nano 9K), basada en la microarquitectura monociclo de
 | ALU de 32 bits                 | `rtl/alu.sv`           | Hecho, probado en simulación |
 | Banco de registros             | `rtl/regfile.sv`       | Hecho, probado en simulación |
 | Extensor de inmediatos (I,S,B,J,U) | `rtl/imm_ext.sv`  | Hecho, probado en simulación |
-| Memoria de instrucciones (BSRAM, síncrona) | `rtl/imem_hw.sv` (generado) / `rtl/imem_sync.sv` (simulación) | Hecho: 4096 palabras = 16 KiB (`make rom WORDS=...`) |
+| Memoria de instrucciones (BSRAM, síncrona) | `rtl/imem_hw.sv` (instancia de `dmem`) / `rtl/imem_sync.sv` (simulación) | Hecho: 4096 palabras = 16 KiB (parámetro `IMEM_WORDS`) |
 | Memoria de datos (BSRAM, síncrona)  | `rtl/dmem.sv`    | Hecho: 8 KiB en el top (parámetro `RAM_WORDS` = 2048) |
 | Decodificador principal (RV32I completo) | `rtl/main_dec.sv` | Hecho, probado en simulación |
 | Decodificador de ALU           | `rtl/alu_dec.sv`       | Hecho, probado en simulación |
@@ -26,7 +26,7 @@ Gowin GW1NR-9 (Sipeed Tang Nano 9K), basada en la microarquitectura monociclo de
 | Sistema (núcleo + memorias)    | `rtl/riscv_soc.sv`     | Hecho: **hito 1 superado** (`riscvtest` escribe 25 en [100]) |
 | I/O mapeado a memoria (switches/LEDs) | `rtl/riscv_soc.sv` | Hecho, probado en simulación |
 | Sincronizador de entradas      | `rtl/sync2.sv`         | Hecho |
-| ROM de hardware (generada)     | `rtl/imem_hw.sv`       | Generada desde `sw/io_test.s` con `make rom` |
+| Programa por defecto del bitstream | `rtl/boot_rom.sv` (generado), `rtl/boot_copy.sv` | Hecho: ROM de lógica copiada a la memoria al encender |
 | Cargador de programas por UART | `rtl/boot_loader.sv`, `rtl/uart_rx.sv`, `rtl/uart_tx.sv`, `sw/upload.py` | Hecho, probado en simulación (falta probar en la placa) |
 | Top de la placa                | `top/top_tn9k.sv`      | Hecho; `io_test` verificado en la FPGA |
 
@@ -97,16 +97,16 @@ No implementado: `ecall`, `ebreak`, `fence`, CSR (se ejecutan como `nop`) ni acc
 
 ## Programas y ROM de hardware
 
-Para no depender de rutas de archivo en Gowin (`$readmemh`), el hardware usa una ROM **generada**:
+El programa por defecto del bitstream es una pequeña ROM de **lógica** generada (sin inicializar ninguna memoria, porque GowinSynthesis no infiere BSRAM en una RAM inicializada y escribible); un circuito la copia a la memoria de instrucciones una vez al encender:
 
 ```bash
 sudo apt install binutils-riscv64-unknown-elf      # ensamblador RISC-V (una vez)
-make rom PROG=io_test       # sw/io_test.s -> sw/io_test.hex -> rtl/imem_hw.sv  (memoria de instrucciones del HARDWARE)
+make rom PROG=io_test       # sw/io_test.s -> sw/io_test.hex -> rtl/boot_rom.sv  (programa por defecto del HARDWARE, max. 512 palabras)
 make test                   # regresión completa (las pruebas del top usan ROM temporal: no tocan imem_rom.sv)
 ```
 
 `rtl/imem_rom.sv` es un archivo generado: no se edita a mano. En el proyecto de Gowin se añade
-**`imem_hw.sv` y NO `imem_sync.sv`** (este último, con `$readmemh`, es solo para los testbenches).
+**`imem_hw.sv`, `boot_copy.sv` y `boot_rom.sv` y NO `imem_sync.sv`** (este último, con `$readmemh`, es solo para los testbenches).
 
 Programas disponibles en `sw/`:
 

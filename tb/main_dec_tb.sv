@@ -100,6 +100,8 @@ module main_dec_tb;
     chk_jalr("addi", 0);
     chk_asrc("addi", ASRC_RS1);
     chk("invalido", 7'b1111111, 0, 0, 0, 0, 0);  // no debe escribir ni saltar
+    chk("cero", 7'b0000000, 0, 0, 0, 0,
+        0);  // memoria sin inicializar (instruccion 0): se ejecuta como nop
 
     if (errors == 0) $display("MAIN_DEC: TODAS LAS PRUEBAS PASARON");
     else $display("MAIN_DEC: %0d errores", errors);

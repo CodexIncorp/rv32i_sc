@@ -16,12 +16,10 @@ module dmem #(
   genvar i;
   generate
     for (i = 0; i < 4; i++) begin : lane
-      logic [7:0] mem[DEPTH-1:0];
+      logic [7:0] mem[DEPTH-1:0]  /* synthesis syn_ramstyle = "block_ram" */;
 
-      initial begin
-        for (int k = 0; k < DEPTH; k++) mem[k] = 8'd0;
-      end
-
+      // Sin bucle de inicializacion: GowinSynthesis limita los bucles a 2000 vueltas y la memoria de
+      // bloques ya arranca en ceros. (Verilator tambien inicializa a cero por defecto.)
       always_ff @(posedge clk) begin
         if (we[i]) mem[a[AW+1:2]] <= wd[8*i+:8];
         rd[8*i+:8] <= mem[a[AW+1:2]];

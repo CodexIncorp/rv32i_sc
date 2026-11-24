@@ -4,6 +4,7 @@
 //   2. Carga programa + datos (varios paquetes) y ejecuta: los LEDs muestran el dato cargado.
 //   3. Carga otro programa encima.  4. Checksum erroneo -> responde 'E'.  5. Recuperacion.
 //   6. Tiempo de espera: un paquete a medias no deja la CPU detenida para siempre.
+//   7. El boton de reset no recarga el programa de arranque encima del cargado por UART.
 module uart_boot_tb;
   localparam int CPB = 10;  // ciclos de reloj por bit (27 MHz / 2.7 Mbaudios)
   logic clk = 0, rst_btn = 1, uart_rxd = 1;
@@ -107,6 +108,11 @@ module uart_boot_tb;
 
     repeat (200) @(posedge clk);
     expect_leds("1) programa del bitstream (3 + 4)", 9'd7);
+    a_val = 8'd10;
+    b_val = 8'd20;  // el programa debe seguir repitiendose (bucle completo)
+    expect_leds("1b) el programa del bitstream sigue en bucle (10 + 20)", 9'd30);
+    a_val = 8'd3;
+    b_val = 8'd4;
 
     send_mem1();  // 3 paquetes + ejecutar = 4 'K'
     expect_ack("2) acuses", 4, 0);
@@ -155,6 +161,12 @@ module uart_boot_tb;
       $display("FAIL 6): la CPU no se solto tras el tiempo de espera");
     end
     expect_leds("6) tras el tiempo de espera", 9'h1A5);
+
+    // 7) el boton de reset reinicia el programa cargado por UART; NO vuelve a copiar el programa del bitstream
+    rst_btn = 0;
+    repeat (40) @(posedge clk);
+    rst_btn = 1;
+    expect_leds("7) tras el reset sigue el programa cargado (no el de arranque)", 9'h1A5);
 
     if (errors == 0) $display("UART_BOOT: TODAS LAS PRUEBAS PASARON");
     else $display("UART_BOOT: %0d errores", errors);

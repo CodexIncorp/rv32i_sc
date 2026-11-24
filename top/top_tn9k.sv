@@ -2,6 +2,7 @@
 // Es el UNICO archivo que conoce los pines y su polaridad.
 module top_tn9k #(
     parameter int CLK_DIV_LOG2 = 2,  // CPU a 27 MHz / 2^N (0 = sin dividir). Empezar lento.
+    parameter int IMEM_WORDS = 4096,  // memoria de instrucciones: 4096 palabras = 16 KiB
     parameter int RAM_WORDS = 2048,  // RAM de datos: 2048 palabras = 8 KiB
     parameter int POR_BITS = 16,  // reset al encender: 2^POR_BITS ciclos de 27 MHz
     parameter bit RST_ACTIVE_LOW = 1,  // boton de reset: 1 = activo en bajo
@@ -110,8 +111,21 @@ module top_tn9k #(
   logic [31:0] pc, imem_addr, instr, dbg_wdata, dbg_addr;
   logic [8:0] leds;
   logic dbg_we, core_reset;
+  logic copy_busy, copy_we;
+  logic [15:0] copy_waddr;
+  logic [31:0] copy_wdata;
 
-  assign core_reset = reset | cpu_hold;  // mientras se carga un programa, la CPU esta detenida
+  // programa por defecto: se copia a la memoria de instrucciones una vez al encender
+  boot_copy bc (
+      .clk(cpu_clk),
+      .busy(copy_busy),
+      .we(copy_we),
+      .waddr(copy_waddr),
+      .wdata(copy_wdata)
+  );
+
+  // la CPU esta detenida durante el reset, mientras se carga un programa por UART y mientras se copia el de arranque
+  assign core_reset = reset | cpu_hold | copy_busy;
 
   riscv_soc #(
       .RAM_WORDS(RAM_WORDS)
@@ -133,13 +147,15 @@ module top_tn9k #(
       .mem_write(dbg_we)
   );
 
-  imem_hw rom (
+  imem_hw #(
+      .WORDS(IMEM_WORDS)
+  ) rom (
       .clk(cpu_clk),
       .addr(imem_addr),
       .rdata(instr),
-      .we(ld_imem_we),
-      .waddr(ld_imem_waddr),
-      .wdata(ld_imem_wdata)
+      .we(copy_we | ld_imem_we),
+      .waddr(copy_busy ? copy_waddr : ld_imem_waddr),
+      .wdata(copy_busy ? copy_wdata : ld_imem_wdata)
   );
 
   // ---------------- salidas ----------------
