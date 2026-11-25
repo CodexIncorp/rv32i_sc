@@ -250,18 +250,57 @@ Reloj de 27 MHz en la placa. Pines usados (**verificar contra el esquemático of
 
 Para pines externos del header, usar los de bancos 1 y 2 (3.3 V). Los del banco 3 son de **1.8 V**.
 
-## Siguiente: Pac-Man
+## Siguiente: Pac-Man (rama `feature/pacman`)
 
-Plan acordado (la pantalla aún no existe, así que se avanza por fases; el juego se escribe en C):
+Objetivo: un producto completo tipo Game Boy (pantalla, botones, caja de madera de 5 mm cortada a láser) con
+Pac-Man escrito en C sobre este procesador. Plazo: una semana (hasta el 1 de diciembre de 2026). Alcance mínimo:
+Pac-Man jugable, en caja; sonido y batería interna son opcionales.
 
-1. **Fase 1, sin pantalla: Pac-Man en la terminal del PC por UART.** Lógica en C, dibujo ASCII/ANSI a 115200.
-   Hardware nuevo, mapeado en memoria: un registro `BTN` de solo lectura (arriba, abajo, izquierda, derecha y
-   opcionalmente START; botones externos en el header, a GND con pull-up interno, activos en bajo, con
-   antirrebote vía `sync2`) y registros de TX de UART para el CPU, reutilizando `uart_tx` con prioridad para las
-   respuestas `K`/`E` del cargador.
-2. **Fase 2, con pantalla:** motor de video por tiles y sprites (mapa de 28×36 tiles de 8×8, sprites y paleta
-   pequeña; un framebuffer completo no cabe en BSRAM: 224×288 a 4 bits son ~32 KiB y quedan ~14 bloques) con salida
-   HDMI/DVI o LCD RGB. La lógica de la fase 1 se reutiliza. Después se puede subir la frecuencia del CPU con el PLL.
+### Decisiones de hardware
+
+| Tema | Decisión |
+|---|---|
+| Pantalla | LCD 2.0" **GMT020-02** (GoldenMorning), controlador **ST7789**, 240×320, SPI de 4 hilos, módulo de 7 pines (CS, DC, RST, SDA, SCL, VCC, GND). Sin SDO ni TE expuestos |
+| Resolución del juego | **224×288 a 1:1** (laberinto de 28×36 tiles de 8×8, como el arcade), centrado en el panel de 240×320: 8 px de margen lateral y 16 px arriba y abajo |
+| Video | **Sin motor de video en hardware.** El LCD conserva la imagen en su memoria; el CPU redibuja solo tiles y sprites por SPI (un maestro SPI mapeado en memoria) |
+| Botones | 8 pulsadores 6×6 (cruz de 4, A, B, Start, Select), activos en bajo con pull-up interno, antirrebote en hardware con `sync2`. Las gomas de membrana se usan como **capuchón** sobre los pulsadores |
+| Montaje | **Sin PCB propia esta semana:** perfboard con la Tang Nano 9K en zócalos. PCB v2 (con membranas conductoras) queda para después |
+| Alimentación | Primero un power bank USB dentro de la caja. Batería interna: opcional y pendiente de revisar el esquemático (¿el pin `5V` admite alimentación externa?) |
+| Sonido | Opcional: piezo con un pin PWM; después amplificador y parlante |
+
+### Datos del LCD (del datasheet GMT020-02 V1, 2024-01-29)
+
+- Módulo desnudo: 34.60 × 47.80 × 2.03 mm; área activa 30.60 × 40.80 mm; paso de píxel 0.1275 mm.
+- Alimentación: VCC 2.6 a 3.3 V; IOVCC 1.65 a 3.3 V; **máximo absoluto 4.6 V: usar solo 3.3 V, nunca 5 V.**
+- SPI: ciclo mínimo de escritura 16 ns (hasta ~62 MHz); lectura 150 ns. Modo serie 4 hilos con IM2 IM1 IM0 = 1 1 0.
+- Luz de fondo: 60 mA típicos, Vf 3.2 V (de 3.0 a 3.4 V). Con 3.3 V hay poco margen: medir la corriente y el brillo.
+- Respuesta 30 a 40 ms; contraste 800 típico; vista de unos 80° en todas direcciones. Color: 262K (se usará RGB565, 16 bits).
+- El datasheet describe el módulo desnudo de 22 pines; **la placa adaptadora de 7 pines no está documentada** (verificar al conectar).
+
+### Pines propuestos (tentativos; se confirman al cablear y se escriben en `tn9k.cst`)
+
+Con el LCD SPI no se usa el conector FPC ni HDMI, así que todos los pines del header de la izquierda quedan libres
+y todos son de 3.3 V (bancos 1 y 2). Se evitan los pines 54 a 57 (SSPI) y los 36 a 39 (ranura microSD).
+
+| Señal | Pines |
+|---|---|
+| LCD: CS, DC, RST, SDA (MOSI), SCL (SCK) | 25, 26, 27, 28, 29 |
+| Audio (PWM, opcional) | 30 |
+| Botones: arriba, abajo, izquierda, derecha | 33, 34, 35, 40 |
+| Botones: A, B, Start, Select | 41, 42, 51, 53 |
+
+### Plan por días (martes 24 de noviembre al martes 1 de diciembre)
+
+1. **Hoy:** pedir lo que tarda en llegar (LCD, perfboard, zócalos, cables) y cotizar el corte láser.
+2. **Días 1-2:** registro de botones y maestro SPI en el RTL (hay que ampliar la decodificación de E/S de
+   `riscv_soc.sv`: hoy solo cubre 0xFFFFFFF0 a 0xFFFFFFFF); lógica de Pac-Man en C, probada en el PC con una capa
+   de dibujo (`tile_set`, `sprite_set`, `buttons`) que en la placa escribirá al LCD.
+3. **Día 3:** inicializar el LCD y dibujar un rectángulo de color. Es el punto de decisión.
+4. **Días 4-5:** el juego en la placa, dibujando en el LCD.
+5. **Días 5-6:** montaje en la caja. **Día 7:** margen; sonido y batería solo si sobra tiempo.
+
+Plan B si el LCD se atora el día 3: terminar el juego con salida por UART en una terminal del PC.
+Los riesgos principales son la llegada de las piezas y los ciclos de síntesis y prueba en la placa.
 
 Antes de quitar los DIP y los LED externos hay que terminar las pruebas del compilador, porque las usan.
 
