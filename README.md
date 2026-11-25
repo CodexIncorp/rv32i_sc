@@ -14,8 +14,8 @@ Gowin GW1NR-9 (Sipeed Tang Nano 9K), basada en la microarquitectura monociclo de
 | ALU de 32 bits                 | `rtl/alu.sv`           | Hecho, probado en simulación |
 | Banco de registros             | `rtl/regfile.sv`       | Hecho, probado en simulación |
 | Extensor de inmediatos (I,S,B,J,U) | `rtl/imm_ext.sv`  | Hecho, probado en simulación |
-| Memoria de instrucciones (BSRAM, síncrona) | `rtl/imem_hw.sv` (instancia de `dmem`) / `rtl/imem_sync.sv` (simulación) | Hecho: 4096 palabras = 16 KiB (parámetro `IMEM_WORDS`) |
-| Memoria de datos (BSRAM, síncrona)  | `rtl/dmem.sv`    | Hecho: 8 KiB en el top (parámetro `RAM_WORDS` = 2048) |
+| Memoria de instrucciones (BSRAM, síncrona) | `rtl/imem_hw.sv` (síntesis: primitivas `SP` de Gowin; bajo Verilator: instancia de `dmem`) / `rtl/imem_sync.sv` (simulación) | Hecho y verificado en la FPGA: 4096 palabras = 16 KiB = 8 bloques BSRAM (parámetro `IMEM_WORDS`, múltiplo de 2048) |
+| Memoria de datos (BSRAM, síncrona)  | `rtl/dmem.sv`    | Hecho, verificada en la FPGA: 8 KiB en el top (parámetro `RAM_WORDS` = 2048), 4 bloques BSRAM inferidos |
 | Decodificador principal (RV32I completo) | `rtl/main_dec.sv` | Hecho, probado en simulación |
 | Decodificador de ALU           | `rtl/alu_dec.sv`       | Hecho, probado en simulación |
 | Unidad de control              | `rtl/controller.sv`    | Hecha (verificada con el núcleo completo) |
@@ -27,8 +27,9 @@ Gowin GW1NR-9 (Sipeed Tang Nano 9K), basada en la microarquitectura monociclo de
 | I/O mapeado a memoria (switches/LEDs) | `rtl/riscv_soc.sv` | Hecho, probado en simulación |
 | Sincronizador de entradas      | `rtl/sync2.sv`         | Hecho |
 | Programa por defecto del bitstream | `rtl/boot_rom.sv` (generado), `rtl/boot_copy.sv` | Hecho: ROM de lógica copiada a la memoria al encender |
-| Cargador de programas por UART | `rtl/boot_loader.sv`, `rtl/uart_rx.sv`, `rtl/uart_tx.sv`, `sw/upload.py` | Hecho, probado en simulación (falta probar en la placa) |
-| Top de la placa                | `top/top_tn9k.sv`      | Hecho; `io_test` verificado en la FPGA |
+| Cargador de programas por UART | `rtl/boot_loader.sv`, `rtl/uart_rx.sv`, `rtl/uart_tx.sv`, `sw/upload.py` | Hecho, probado en simulación y **en la placa** (`upload.py`) |
+| Top de la placa                | `top/top_tn9k.sv`      | Hecho; verificado en la FPGA: `io_test`, `alu_demo`, carga por UART, `t_bank` y `c_io` |
+| Programas en C                 | `sw/c/`                | `c_io` verificado en la FPGA; `c_suma`, `c_mul`, `c_counter` y `t_c_lang` pendientes de verificar en la placa (ver [Verificación del compilador](#verificación-del-compilador-en-la-placa)) |
 
 ## Estructura
 
@@ -56,6 +57,33 @@ Las memorias grandes de la FPGA (BSRAM) leen de forma **síncrona**, pero un mon
 - **Instrucciones:** se entrega a la memoria la dirección del PC *siguiente*, así la instrucción llega registrada justo cuando el PC se actualiza. Sin costo en ciclos.
 - **Datos:** la dirección de un load sale de la ALU en el mismo ciclo, así que el dato llega un ciclo después: **los loads tardan 2 ciclos** (el resto, 1). Los stores siguen en 1.
 
+## Síntesis en Gowin: BSRAM de la memoria de instrucciones
+
+**Problema:** con `IMEM_WORDS` mayor que 512, GowinSynthesis no infería BSRAM para la memoria de
+instrucciones: la implementaba con registros y fallaba con `ERROR (RP0001): The number(15926) of DFF in the
+design exceeds the resource limit(6693)`. Con 512 palabras la mapeaba a RAM distribuida (LUTs, 256 `RAM16S4`),
+sin error pero sin escalar. La RAM de datos (`dmem`) sí se infería bien; el síntoma era siempre el aviso
+`IF0007` (`syn_ramstyle` no aplicable). Matriz de pruebas (IMEM / RAM de datos → DFF): 512/512 → 443 (pasa);
+2048/2048 → 15 933; 4096/2048 → 15 926; 4096/512 → 15 926. Es decir, la culpable era la imem, no la RAM de datos.
+
+**Solución:** `rtl/imem_hw.sv` instancia directamente la primitiva `SP` de Gowin (un bloque de 2048 × 8 bits
+por banco y por carril de byte; 4 carriles por cada banco de 2048 palabras; el banco se selecciona con `CE` y la
+salida se elige con el bit de banco registrado). Bajo Verilator (`` `ifdef VERILATOR ``) sigue siendo una instancia de
+`dmem`, de modo que `make test` no cambia. `IMEM_WORDS` debe ser múltiplo de 2048 en hardware.
+
+**Resultado** (4096 palabras de imem + 2048 de RAM de datos):
+
+| Recurso | Uso |
+|---|---|
+| Registros (FF) | 415 / 6693 (7 %) |
+| Lógica (LUT/ALU) | 2001 / 8640 (24 %) |
+| SSRAM (banco de registros) | 32 `RAM16S4` |
+| BSRAM | 12 `SP` / 26 (47 %): 8 de instrucciones + 4 de datos |
+
+**Ajuste del IDE necesario:** los DIP `sw_b[3:1]` usan los pines 54, 55 y 56, que son de configuración (SSPI).
+Hay que marcar **Project → Configuration → Place & Route → Dual-Purpose Pin → "Use SSPI as regular IO"**; si no,
+el place & route falla con `PR2017`. (La Tang Nano 9K arranca desde su flash por MSPI, así que no afecta al arranque.)
+
 ## Cargar programas por UART (sin resintetizar)
 
 Un cargador en hardware (`boot_loader.sv`, con `uart_rx.sv` y `uart_tx.sv`) escribe en las memorias de
@@ -66,7 +94,7 @@ al recibir un paquete, la CPU se detiene, y se suelta con la orden de ejecutar. 
 ```bash
 make sw/io_echo.hex                                    # ensamblar un programa
 py -m pip install pyserial                             # (una vez; en Windows)
-py sw\upload.py COM5 sw\io_echo.hex                    # cargar y ejecutar
+py sw\upload.py COM5 sw\io_echo.hex                    # cargar y ejecutar (COM5 es un ejemplo)
 py sw\upload.py COM5 sw\prog.hex --dmem sw\datos.hex   # programa + datos en la RAM
 ```
 El puerto COM es el segundo del depurador USB de la placa (el primero es JTAG). Desde WSL no se ve el
@@ -86,6 +114,48 @@ py sw\upload.py COM5 sw\c\c_io.imem.hex --dmem sw\c\c_io.dmem.hex
 - `sw/c/rt.c`: `memcpy`, `memset`, `memmove`, `memcmp`. La multiplicación y la división las pone `libgcc` (software, RV32I no las tiene en hardware).
 - `sw/c/t_c_lang.c`: prueba autoverificable de lo que genera el compilador (`make test-diff` la ejecuta a -O2 y -O0).
 - Constantes y tablas (`const`) van a la RAM de datos: se cargan con `--dmem`. Sin `long long` en bucles críticos: es lento.
+- No hay libc: ni `printf`/`println` ni `malloc`. La única salida por ahora son los 9 LEDs (`LEDS = valor`).
+- Las variables globales inicializadas (`.data`) **requieren subir el `.dmem.hex`**, y el arranque no las reinicializa:
+  tras un reset con S1 conservan el último valor hasta volver a subir el programa.
+- Hay que identificar el puerto UART correcto: la placa expone dos COM (el BL702 es un depurador de dos interfaces);
+  lista los puertos con `py -m serial.tools.list_ports -v` y cierra cualquier otro programa que use el puerto.
+
+Programas en C disponibles en `sw/c/`:
+
+| Programa | Qué hace | Resultado esperado en los LEDs |
+|---|---|---|
+| `c_io.c` | LEDs = SW_A + SW_B | A=3, B=5 → 8 (verificado en la FPGA) |
+| `c_suma.c` | `suma = x + y` con `x = 5`, `y = 6` (globales en `.data`, necesita `--dmem`) | 11 = `0b000001011` |
+| `c_mul.c` | `x`, `y` = DIP A y B; `mul = x * y` (libgcc); LED 0 = (`mul != 10`) | A×B = 10 (2×5, 1×10) → apagado; otro (3×3) → encendido |
+| `c_counter.c` | Contador binario, ~0,5 s por paso a 6,75 MHz | cuenta 0, 1, 2, … en binario |
+| `t_c_lang.c` | Autoprueba del compilador (ver abajo) | `0x1FF` = todo bien |
+
+### Verificación del compilador en la placa
+
+`t_c_lang.c` comprueba multiplicación y división (libgcc), desplazamientos, conversiones de tamaño y signo,
+aritmética de 64 bits, recursión, `switch` con tabla de saltos, structs grandes (`memcpy`/`memset`/`memcmp`),
+`.rodata`, `.data` y `.bss` (la RAM puede traer basura del programa anterior). Su resultado en los LEDs
+(el bit 8 queda encendido en ambos casos; lo que distingue el resultado son los bits 7:0):
+**`0x1FF`** (los 9 LEDs encendidos) = todo bien; en cualquier otro caso (`0x100 | línea`) los bits 7:0 son el
+número de línea de la **primera comprobación que falló** (`sed -n NNp sw/c/t_c_lang.c`; el archivo tiene menos de 255
+líneas, así que nunca se confunde con el éxito).
+
+Procedimiento recomendado (de menor a mayor):
+
+```bash
+make test-diff                                        # simulación: t_c_lang a -O2 y -O0 contra el ISS de Python
+make sw/c/t_c_lang.imem.hex sw/c/t_c_lang.dmem.hex    # -O2
+make sw/c/t_c_lang_O0.imem.hex sw/c/t_c_lang_O0.dmem.hex   # -O0
+```
+```
+py sw\upload.py COMx sw\c\t_c_lang.imem.hex --dmem sw\c\t_c_lang.dmem.hex       # esperado: LEDs = 0x1FF
+py sw\upload.py COMx sw\c\t_c_lang_O0.imem.hex --dmem sw\c\t_c_lang_O0.dmem.hex # esperado: LEDs = 0x1FF
+py sw\upload.py COMx sw\c\c_counter.imem.hex                                       # cuenta en binario
+```
+
+`t_c_lang` ocupa unas 1408 palabras de instrucciones a -O2 y 1658 a -O0: **ambas caben en el banco 0** de la imem
+(< 2048 palabras), así que no ejercitan el banco 1. Esa parte la cubre `sw/t_bank.hex` (salta a la palabra 2048
+y escribe `0x55` en los LEDs).
 
 ## Verificación (hito 2: RV32I completo)
 
@@ -133,6 +203,7 @@ Programas disponibles en `sw/`:
 3. Integrar en el núcleo y probar programas completos en simulación.
 4. Sintetizar, place & route y programar desde el IDE de Gowin.
 5. Depurar en hardware con LEDs (y UART más adelante).
+6. Programas en C: compilar en WSL, subir con `sw/upload.py` desde Windows.
 
 No se pasa al siguiente paso hasta que el anterior pase en simulación.
 
@@ -172,11 +243,27 @@ Reloj de 27 MHz en la placa. Pines usados (**verificar contra el esquemático of
 | Señal     | Pin | Estándar  | Nota                      |
 |-----------|-----|-----------|---------------------------|
 | `clk`     | 52  | LVCMOS33  | Oscilador de 27 MHz       |
-| `rst_n`   | 4   | LVCMOS18  | Botón S1                  |
+| `rst_btn` | 4   | LVCMOS18  | Botón S1                  |
 | `led[5:0]`| 10, 11, 13, 14, 15, 16 | LVCMOS18 | LEDs integrados, activos en bajo |
-| `uart_tx` | 17  | LVCMOS33  | UART vía BL702            |
+| `uart_txd`| 17  | LVCMOS33  | UART vía BL702 (FPGA → PC) |
+| `uart_rxd`| 18  | LVCMOS33  | UART vía BL702 (PC → FPGA) |
 
 Para pines externos del header, usar los de bancos 1 y 2 (3.3 V). Los del banco 3 son de **1.8 V**.
+
+## Siguiente: Pac-Man
+
+Plan acordado (la pantalla aún no existe, así que se avanza por fases; el juego se escribe en C):
+
+1. **Fase 1, sin pantalla: Pac-Man en la terminal del PC por UART.** Lógica en C, dibujo ASCII/ANSI a 115200.
+   Hardware nuevo, mapeado en memoria: un registro `BTN` de solo lectura (arriba, abajo, izquierda, derecha y
+   opcionalmente START; botones externos en el header, a GND con pull-up interno, activos en bajo, con
+   antirrebote vía `sync2`) y registros de TX de UART para el CPU, reutilizando `uart_tx` con prioridad para las
+   respuestas `K`/`E` del cargador.
+2. **Fase 2, con pantalla:** motor de video por tiles y sprites (mapa de 28×36 tiles de 8×8, sprites y paleta
+   pequeña; un framebuffer completo no cabe en BSRAM: 224×288 a 4 bits son ~32 KiB y quedan ~14 bloques) con salida
+   HDMI/DVI o LCD RGB. La lógica de la fase 1 se reutiliza. Después se puede subir la frecuencia del CPU con el PLL.
+
+Antes de quitar los DIP y los LED externos hay que terminar las pruebas del compilador, porque las usan.
 
 ## Convenciones
 

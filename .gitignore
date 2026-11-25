@@ -37,6 +37,7 @@ Thumbs.db
 *.swp
 *~
 *.zip
+*.venv
 
 # ---------- C: objetos intermedios ----------
 sw/c/*.elf
