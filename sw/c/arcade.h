@@ -6,6 +6,14 @@
 #include "pacman_hw.h"
 #include "ili9486.h"
 
+#ifndef REG_BUZZER
+#define REG_BUZZER (*(volatile uint32_t *)0xFFFFFFECu)
+#endif
+
+#ifndef SYS_CLK_HZ
+#define SYS_CLK_HZ 6750000u
+#endif
+
 #ifndef GAME_W
 #define GAME_W ((uint16_t)(GAME_COLS * 8u))
 #endif
@@ -34,6 +42,7 @@ void arcade_print(uint8_t tx, uint8_t ty, const uint8_t *glyphs, uint8_t count, 
 void arcade_print_str(uint8_t tx, uint8_t ty, const char *str, uint16_t fg);
 void arcade_draw_number(uint8_t tx_right, uint8_t ty, uint32_t val, uint8_t digits, uint16_t fg);
 uint32_t arcade_rand(void);
+void arcade_tone(uint32_t freq_hz, uint32_t duration_ms);
 
 /* Puntos de entrada de los 3 juegos (retornan al menu si el usuario sale) */
 void play_pacman(void);

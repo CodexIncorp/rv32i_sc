@@ -1,7 +1,7 @@
 #include "arcade.h"
 
 /* ============================================================================
- * TETRIS (Tablero 10x20 en tiles de 8x8, rotacion A/B, Hard/Soft Drop, Pausa)
+ * TETRIS (Tablero 10x20 en tiles de 8x8, rotacion A/B, Hard/Soft Drop, Audio)
  * ============================================================================ */
 #define TET_W 10
 #define TET_H 20
@@ -19,56 +19,48 @@ static const uint16_t PIECE_COLORS[8] = {
     COL_ORANGE    /* L */
 };
 
-/* 7 piezas x 4 rotaciones x 4 bloques (dx, dy) */
 static const int8_t TET_SHAPES[7][4][4][2] = {
-    /* I */
-    {
-        {{0,1},{1,1},{2,1},{3,1}},
-        {{2,0},{2,1},{2,2},{2,3}},
-        {{0,2},{1,2},{2,2},{3,2}},
-        {{1,0},{1,1},{1,2},{1,3}}
+    { 
+        {{0,1},{1,1},{2,1},{3,1}}, 
+        {{2,0},{2,1},{2,2},{2,3}}, 
+        {{0,2},{1,2},{2,2},{3,2}}, 
+        {{1,0},{1,1},{1,2},{1,3}} 
     },
-    /* O */
-    {
-        {{1,0},{2,0},{1,1},{2,1}},
-        {{1,0},{2,0},{1,1},{2,1}},
-        {{1,0},{2,0},{1,1},{2,1}},
-        {{1,0},{2,0},{1,1},{2,1}}
+    { 
+        {{1,0},{2,0},{1,1},{2,1}}, 
+        {{1,0},{2,0},{1,1},{2,1}}, 
+        {{1,0},{2,0},{1,1},{2,1}}, 
+        {{1,0},{2,0},{1,1},{2,1}} 
     },
-    /* T */
-    {
-        {{1,0},{0,1},{1,1},{2,1}},
-        {{1,0},{1,1},{2,1},{1,2}},
-        {{0,1},{1,1},{2,1},{1,2}},
-        {{1,0},{0,1},{1,1},{1,2}}
+    { 
+        {{1,0},{0,1},{1,1},{2,1}}, 
+        {{1,0},{1,1},{2,1},{1,2}}, 
+        {{0,1},{1,1},{2,1},{1,2}}, 
+        {{1,0},{0,1},{1,1},{1,2}} 
     },
-    /* S */
-    {
-        {{1,0},{2,0},{0,1},{1,1}},
-        {{1,0},{1,1},{2,1},{2,2}},
-        {{1,1},{2,1},{0,2},{1,2}},
-        {{0,0},{0,1},{1,1},{1,2}}
+    { 
+        {{1,0},{2,0},{0,1},{1,1}}, 
+        {{1,0},{1,1},{2,1},{2,2}}, 
+        {{1,1},{2,1},{0,2},{1,2}}, 
+        {{0,0},{0,1},{1,1},{1,2}} 
     },
-    /* Z */
-    {
-        {{0,0},{1,0},{1,1},{2,1}},
-        {{2,0},{1,1},{2,1},{1,2}},
-        {{0,1},{1,1},{1,2},{2,2}},
-        {{1,0},{0,1},{1,1},{0,2}}
+    { 
+        {{0,0},{1,0},{1,1},{2,1}}, 
+        {{2,0},{1,1},{2,1},{1,2}}, 
+        {{0,1},{1,1},{1,2},{2,2}}, 
+        {{1,0},{0,1},{1,1},{0,2}} 
     },
-    /* J */
-    {
-        {{0,0},{0,1},{1,1},{2,1}},
-        {{1,0},{2,0},{1,1},{1,2}},
-        {{0,1},{1,1},{2,1},{2,2}},
-        {{1,0},{1,1},{0,2},{1,2}}
+    { 
+        {{0,0},{0,1},{1,1},{2,1}}, 
+        {{1,0},{2,0},{1,1},{1,2}}, 
+        {{0,1},{1,1},{2,1},{2,2}}, 
+        {{1,0},{1,1},{0,2},{1,2}} 
     },
-    /* L */
-    {
-        {{2,0},{0,1},{1,1},{2,1}},
-        {{1,0},{1,1},{1,2},{2,2}},
-        {{0,1},{1,1},{2,1},{0,2}},
-        {{0,0},{1,0},{1,1},{1,2}}
+    { 
+        {{2,0},{0,1},{1,1},{2,1}}, 
+        {{1,0},{1,1},{1,2},{2,2}}, 
+        {{0,1},{1,1},{2,1},{0,2}}, 
+        {{0,0},{1,0},{1,1},{1,2}} 
     }
 };
 
@@ -188,6 +180,10 @@ static void lock_and_clear_lines(void) {
         tet_level = (uint8_t)(1u + (tet_lines / 10u));
         REG_LEDS = (uint32_t)((1u << cleared) - 1u);
         redraw_tet_board();
+        arcade_tone(587u, 35u);
+        arcade_tone(880u, 60u);
+    } else {
+        arcade_tone(196u, 18u);
     }
 }
 
@@ -205,6 +201,7 @@ static bool spawn_piece(void) {
 
 static bool tet_pause_dialog(void) {
     arcade_print_str(4, 30, "PAUSE  ST:CONT SEL:EXIT", COL_YELLOW);
+    arcade_tone(440u, 30u);
     while (read_buttons() & BTN_START) delay_ms(15);
     while (1) {
         uint8_t b = read_buttons();
@@ -252,7 +249,6 @@ void play_tetris(void) {
                 prev_btn = read_buttons();
             }
 
-            /* Movimiento horizontal (pulsacion o repeticion sostenida) */
             int8_t move_dx = 0;
             if (newly & BTN_LEFT) { move_dx = -1; das_counter = 0; }
             else if (newly & BTN_RIGHT) { move_dx = 1; das_counter = 0; }
@@ -270,9 +266,9 @@ void play_tetris(void) {
                 draw_active_piece(false);
                 cur_x = (int8_t)(cur_x + move_dx);
                 draw_active_piece(true);
+                if (newly & (BTN_LEFT | BTN_RIGHT)) arcade_tone(392u, 8u);
             }
 
-            /* Rotacion: A horario, B antihorario */
             uint8_t new_rot = cur_rot;
             if (newly & BTN_A) new_rot = (uint8_t)((cur_rot + 1u) & 3u);
             else if (newly & BTN_B) new_rot = (uint8_t)((cur_rot + 3u) & 3u);
@@ -285,12 +281,12 @@ void play_tetris(void) {
                         cur_x = (int8_t)(cur_x + kicks[k]);
                         cur_rot = new_rot;
                         draw_active_piece(true);
+                        arcade_tone(659u, 14u);
                         break;
                     }
                 }
             }
 
-            /* Hard drop con UP */
             if (newly & BTN_UP) {
                 draw_active_piece(false);
                 while (tet_fits(cur_piece, cur_rot, cur_x, (int8_t)(cur_y + 1))) {
@@ -305,7 +301,6 @@ void play_tetris(void) {
                 continue;
             }
 
-            /* Gravedad y Soft Drop con DOWN */
             uint16_t grav_limit = (tet_level < 10u) ? (uint16_t)(18u - tet_level) : 4u;
             if (btn & BTN_DOWN) grav_limit = 1u;
 
@@ -332,7 +327,8 @@ void play_tetris(void) {
         REG_LEDS = 0x155u;
         arcade_print_str(6, 17, "GAME OVER", COL_RED);
         arcade_print_str(4, 30, "A:AGAIN  SEL:MENU", COL_WHITE);
-        delay_ms(400);
+        arcade_tone(220u, 160u);
+        arcade_tone(147u, 260u);
         while (1) {
             uint8_t b = read_buttons();
             if (b & BTN_SELECT) {

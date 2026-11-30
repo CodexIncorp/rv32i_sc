@@ -1,7 +1,7 @@
 #include "arcade.h"
 
 /* ============================================================================
- * MENU PRINCIPAL SELECTOR DE JUEGOS (RV32I ARCADE SYSTEM - 480x320)
+ * MENU PRINCIPAL SELECTOR DE JUEGOS (RV32I ARCADE SYSTEM - 480x320 + AUDIO)
  * ============================================================================ */
 static const uint16_t PAL_ICON_PAC[4] __attribute__((aligned(4))) = { COL_BLACK, COL_YELLOW, COL_WHITE, COL_RED };
 static const uint16_t PAL_ICON_TET[4] __attribute__((aligned(4))) = { COL_BLACK, COL_CYAN, COL_ORANGE, COL_WHITE };
@@ -21,7 +21,6 @@ static void draw_menu_screen(uint8_t sel, bool blink) {
     arcade_print_str(4, 2, "RV32I ARCADE SYSTEM", COL_CYAN);
     arcade_print_str(7, 4, "TANG NANO 9K", COL_YELLOW);
 
-    /* Marco superior e inferior del selector */
     arcade_print_str(2, 7, "------------------------", COL_WALL_BLUE);
 
     const char *names[3] = {
@@ -43,7 +42,6 @@ static void draw_menu_screen(uint8_t sel, bool blink) {
     arcade_print_str(2, 19, "------------------------", COL_WALL_BLUE);
     arcade_print_str(3, 21, "CONTROLS:", COL_CYAN);
 
-    /* Limpiar area de controles */
     for (uint8_t r = 23; r <= 27; r++) {
         arcade_print_str(3, r, "                      ", COL_BLACK);
     }
@@ -66,6 +64,7 @@ static void draw_menu_screen(uint8_t sel, bool blink) {
 }
 
 int main(void) {
+    REG_BUZZER = 0u;
     lcd_init();
 
     uint8_t selected = 0u;
@@ -74,6 +73,9 @@ int main(void) {
 
     arcade_clear_board();
     draw_menu_screen(selected, true);
+    arcade_tone(523u, 45u);
+    arcade_tone(659u, 45u);
+    arcade_tone(784u, 70u);
 
     while (1) {
         REG_LEDS = (uint32_t)(1u << selected);
@@ -94,14 +96,19 @@ int main(void) {
         if (changed) {
             anim_tick = 0u;
             draw_menu_screen(selected, true);
+            arcade_tone(880u, 18u);
         }
 
         if (newly & (BTN_START | BTN_A)) {
+            arcade_tone(523u, 40u);
+            arcade_tone(659u, 40u);
+            arcade_tone(784u, 65u);
             while (read_buttons() & (BTN_START | BTN_A)) delay_ms(15);
             if (selected == 0u) play_pacman();
             else if (selected == 1u) play_tetris();
             else play_invaders();
 
+            REG_BUZZER = 0u;
             arcade_clear_board();
             prev_btn = read_buttons();
             anim_tick = 0u;

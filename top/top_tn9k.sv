@@ -1,26 +1,27 @@
 // Top de la placa Tang Nano 9K: reloj, reset (S1), 8 botones, TFT ILI9486 (16-bit), LEDs y UART.
 // Es el UNICO archivo que conoce los pines y su polaridad.
 module top_tn9k #(
-    parameter int CLK_DIV_LOG2   = 2,     // CPU a 27 MHz / 2^N (2 = 6.75 MHz; 0 = 27 MHz)
-    parameter int IMEM_WORDS     = 8192,  // memoria de instrucciones: 8192 palabras = 32 KiB
-    parameter int RAM_WORDS      = 2048,  // RAM de datos: 2048 palabras = 8 KiB
-    parameter int POR_BITS       = 16,    // reset al encender: 2^POR_BITS ciclos de 27 MHz
-    parameter bit RST_ACTIVE_LOW = 1,     // boton S1 de reset: 1 = activo en bajo
-    parameter bit BTN_ACTIVE_LOW = 1,     // botones a GND con pull-up interno: presionado = 0
-    parameter int UART_BAUD      = 115200,// velocidad del cargador por UART
-    parameter int BOOT_TIMEOUT   = 0      // ciclos sin recibir bytes antes de soltar la CPU
+    parameter int CLK_DIV_LOG2   = 2,       // CPU a 27 MHz / 2^N (2 = 6.75 MHz; 0 = 27 MHz)
+    parameter int IMEM_WORDS     = 8192,    // memoria de instrucciones: 8192 palabras = 32 KiB
+    parameter int RAM_WORDS      = 2048,    // RAM de datos: 2048 palabras = 8 KiB
+    parameter int POR_BITS       = 16,      // reset al encender: 2^POR_BITS ciclos de 27 MHz
+    parameter bit RST_ACTIVE_LOW = 1,       // boton S1 de reset: 1 = activo en bajo
+    parameter bit BTN_ACTIVE_LOW = 1,       // botones a GND con pull-up interno: presionado = 0
+    parameter int UART_BAUD      = 115200,  // velocidad del cargador por UART
+    parameter int BOOT_TIMEOUT   = 0        // ciclos sin recibir bytes antes de soltar la CPU
 ) (
-    input  logic        clk,        // 27 MHz (pin 52)
-    input  logic        rst_btn,    // Boton S1 en la placa (pin 4)
+    input logic clk,  // 27 MHz (pin 52)
+    input logic rst_btn,  // Boton S1 en la placa (pin 4)
     input  logic [ 7:0] btn,        // 8 pulsadores: [0]=Up,[1]=Down,[2]=Left,[3]=Right,[4]=A,[5]=B,[6]=Start,[7]=Select
-    input  logic        uart_rxd,   // desde el PC (pin 18)
-    output logic        uart_txd,   // hacia el PC (pin 17)
-    output logic [15:0] lcd_db,     // Bus paralelo 16 bits hacia ILI9486
-    output logic        lcd_cs,     // Chip Select LCD (activo en bajo)
-    output logic        lcd_rs,     // Register Select / DC (0=Cmd, 1=Dato)
-    output logic        lcd_wr,     // Write Strobe (flanco subida captura)
-    output logic        lcd_rst,    // Reset LCD (activo en bajo)
-    output logic [ 5:0] led_board   // LEDs de la placa (activos en bajo)
+    input logic uart_rxd,  // desde el PC (pin 18)
+    output logic uart_txd,  // hacia el PC (pin 17)
+    output logic [15:0] lcd_db,  // Bus paralelo 16 bits hacia ILI9486
+    output logic lcd_cs,  // Chip Select LCD (activo en bajo)
+    output logic lcd_rs,  // Register Select / DC (0=Cmd, 1=Dato)
+    output logic lcd_wr,  // Write Strobe (flanco subida captura)
+    output logic lcd_rst,  // Reset LCD (activo en bajo)
+    output logic [5:0] led_board,  // LEDs de la placa (activos en bajo)
+    output logic buzzer  // Buzzer / Sensor Piezoeléctrico Pasivo (Pin 63, 3.3 V + 470 ohm)
 );
   // ---------------- reloj de la CPU ----------------
   logic [24:0] free_cnt = '0;
@@ -127,7 +128,8 @@ module top_tn9k #(
   assign core_reset = reset | cpu_hold | copy_busy;
 
   riscv_soc #(
-      .RAM_WORDS(RAM_WORDS)
+      .RAM_WORDS(RAM_WORDS),
+      .CLK_HZ   (CPU_HZ)
   ) soc (
       .clk(cpu_clk),
       .reset(core_reset),
@@ -144,6 +146,7 @@ module top_tn9k #(
       .lcd_rs,
       .lcd_wr,
       .lcd_rst,
+      .buzzer(buzzer),
       .ld_dmem_we,
       .ld_dmem_waddr,
       .ld_dmem_wdata,

@@ -75,6 +75,10 @@ IO_PORT "lcd_wr" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 DRIVE=8;
 IO_LOC "lcd_rst" 32;
 IO_PORT "lcd_rst" IO_TYPE=LVCMOS33 BANK_VCCIO=3.3 DRIVE=8;
 
+// ----- Buzzer -----
+IO_LOC "buzzer" 63;
+IO_PORT "buzzer" IO_TYPE=LVCMOS33 PULL_MODE=NONE DRIVE=8;
+
 // ----- 8 Botones externos en Banco 3 (1.8 V, a GND con pull-up interno) -----
 // NUNCA conectar 3.3 V ni 5 V a estos pines.
 IO_LOC "btn[0]" 79; // Arriba

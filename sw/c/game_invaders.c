@@ -1,7 +1,7 @@
 #include "arcade.h"
 
 /* ============================================================================
- * SPACE INVADERS (Formacion 4x8, escudos, laser jugador, bombas, pausa)
+ * SPACE INVADERS (Formacion 4x8, escudos, laser, bombas, efectos piezo)
  * ============================================================================ */
 #define INV_ROWS 4
 #define INV_COLS 8
@@ -101,6 +101,7 @@ static uint8_t count_aliens(void) {
 
 static bool inv_pause_dialog(void) {
     arcade_print_str(3, 18, "PAUSE  ST:CONT SEL:EXIT", COL_YELLOW);
+    arcade_tone(440u, 30u);
     while (read_buttons() & BTN_START) delay_ms(15);
     while (1) {
         uint8_t b = read_buttons();
@@ -144,7 +145,6 @@ void play_invaders(void) {
                 prev_btn = read_buttons();
             }
 
-            /* Mover nave */
             int8_t new_sx = ship_x;
             if ((btn & BTN_LEFT) && ship_x > 1) new_sx--;
             if ((btn & BTN_RIGHT) && ship_x < (int8_t)(GAME_COLS - 2)) new_sx++;
@@ -154,23 +154,21 @@ void play_invaders(void) {
                 lcd_draw_tile_2bpp((uint8_t)ship_x, 32, SHIP_GFX, PAL_SHIP);
             }
 
-            /* Disparar con A o B */
             if (shoot_cd > 0u) shoot_cd--;
             if (!p_bullet.active && ((newly & BTN_A) || ((btn & BTN_B) && shoot_cd == 0u))) {
                 p_bullet.x = ship_x;
                 p_bullet.y = 31;
                 p_bullet.active = true;
                 shoot_cd = 6u;
+                arcade_tone(1175u, 14u);
             }
 
-            /* Avanzar laser del jugador */
             if (p_bullet.active) {
                 lcd_draw_tile_2bpp((uint8_t)p_bullet.x, (uint8_t)p_bullet.y, EMPTY_TILE, PAL_SHIP);
                 p_bullet.y--;
                 if (p_bullet.y < 3) {
                     p_bullet.active = false;
                 } else {
-                    /* Colision con escudos */
                     if (p_bullet.y == 28) {
                         for (uint8_t s = 0; s < 4u; s++) {
                             uint8_t sx = (uint8_t)(4u + s * 6u);
@@ -182,7 +180,6 @@ void play_invaders(void) {
                             }
                         }
                     }
-                    /* Colision con invasores */
                     if (p_bullet.active) {
                         for (uint8_t r = 0; r < INV_ROWS && p_bullet.active; r++) {
                             int8_t ay = (int8_t)(form_y + (r << 1));
@@ -196,6 +193,7 @@ void play_invaders(void) {
                                     lcd_draw_tile_2bpp((uint8_t)ax, (uint8_t)ay, EMPTY_TILE, PAL_ALIEN1);
                                     inv_score += (uint32_t)(INV_ROWS - r) * 20u;
                                     arcade_draw_number(7, 1, inv_score, 6, COL_WHITE);
+                                    arcade_tone(330u, 22u);
                                     break;
                                 }
                             }
@@ -209,13 +207,15 @@ void play_invaders(void) {
                 }
             }
 
-            /* Mover formacion de invasores */
             uint8_t alive = count_aliens();
             if (alive == 0u) {
                 inv_wave++;
                 draw_inv_hud();
                 arcade_print_str(8, 17, "NEXT WAVE!", COL_CYAN);
-                delay_ms(900);
+                arcade_tone(523u, 70u);
+                arcade_tone(659u, 70u);
+                arcade_tone(784u, 120u);
+                delay_ms(500);
                 arcade_print_str(8, 17, "          ", COL_BLACK);
                 init_wave();
                 continue;
@@ -227,6 +227,7 @@ void play_invaders(void) {
 
             step_timer++;
             if (step_timer >= move_period) {
+                static const uint16_t step_notes[4] = { 165, 147, 131, 110 };
                 step_timer = 0u;
                 draw_formation(false);
                 inv_anim ^= 1u;
@@ -253,13 +254,13 @@ void play_invaders(void) {
                 }
 
                 draw_formation(true);
+                arcade_tone(step_notes[(form_x + form_y) & 3], 10u);
 
                 if ((form_y + (max_r << 1)) >= 27) {
                     inv_lives = 0u;
                     break;
                 }
 
-                /* Disparo enemigo aleatorio */
                 if ((arcade_rand() & 3u) == 0u) {
                     for (uint8_t b = 0; b < MAX_EBULLETS; b++) {
                         if (!e_bullets[b].active) {
@@ -278,7 +279,6 @@ void play_invaders(void) {
                 }
             }
 
-            /* Bombas enemigas */
             for (uint8_t b = 0; b < MAX_EBULLETS; b++) {
                 if (!e_bullets[b].active) continue;
                 lcd_draw_tile_2bpp((uint8_t)e_bullets[b].x, (uint8_t)e_bullets[b].y, EMPTY_TILE, PAL_SHIP);
@@ -305,7 +305,8 @@ void play_invaders(void) {
                     draw_inv_hud();
                     lcd_fill_rect((uint16_t)(GAME_X_OFF + ((uint16_t)ship_x << 3)),
                                   (uint16_t)(GAME_Y_OFF + (32u << 3)), 8, 8, COL_RED);
-                    delay_ms(350);
+                    arcade_tone(185u, 120u);
+                    arcade_tone(110u, 220u);
                     lcd_draw_tile_2bpp((uint8_t)ship_x, 32, SHIP_GFX, PAL_SHIP);
                     break;
                 }
@@ -320,7 +321,8 @@ void play_invaders(void) {
         REG_LEDS = 0x155u;
         arcade_print_str(9, 17, "GAME OVER", COL_RED);
         arcade_print_str(4, 30, "A:AGAIN  SEL:MENU", COL_WHITE);
-        delay_ms(400);
+        arcade_tone(220u, 160u);
+        arcade_tone(147u, 260u);
         while (1) {
             uint8_t b = read_buttons();
             if (b & BTN_SELECT) {

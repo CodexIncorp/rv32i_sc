@@ -1,7 +1,7 @@
 #include "arcade.h"
 
 /* ============================================================================
- * PAC-MAN (Version 1 fiel al arcade original, con salida al menu en Game Over)
+ * PAC-MAN (Version 1 fiel al arcade original, con efectos de sonido piezo)
  * ============================================================================ */
 static const uint16_t PAL_MAZE[4]   __attribute__((aligned(4))) = { COL_BLACK, COL_WALL_BLUE, COL_PEACH, COL_WHITE };
 static const uint16_t PAL_PACMAN[4] __attribute__((aligned(4))) = { COL_BLACK, COL_YELLOW, COL_WHITE, COL_RED };
@@ -239,6 +239,14 @@ static void load_level(void) {
     reset_positions();
 }
 
+static void play_start_jingle(void) {
+    static const uint16_t notes[6] = { 494, 988, 740, 622, 988, 740 };
+    for (uint8_t i = 0; i < 6u; i++) {
+        arcade_tone(notes[i], 65);
+        delay_ms(15);
+    }
+}
+
 static void show_banner(const char *msg, uint8_t len, uint8_t start_tx, uint16_t color, uint32_t wait_ms) {
     arcade_print_str(start_tx, 20, msg, color);
     if (wait_ms > 0) {
@@ -272,8 +280,10 @@ static void step_pacman(void) {
 
         if (cell == T_DOT) {
             score += 10u;
+            arcade_tone((tick_count & 1u) ? 440u : 523u, 10u);
         } else {
             score += 50u;
+            arcade_tone(784u, 28u);
             uint16_t dur = (level < 5u) ? (uint16_t)(56u - (level << 3)) : 16u;
             fright_timer = dur;
             ghost_combo = 0;
@@ -418,7 +428,8 @@ static bool check_collisions(void) {
             arcade_draw_number(16, 1, high_score, 6, COL_WHITE);
             mark_dirty(gh->tx, gh->ty);
             render_dirty_tiles();
-            delay_ms(180);
+            arcade_tone(988u, 45u);
+            arcade_tone(1318u, 80u);
         } else if (gh->mode != GHOST_EATEN) {
             return true;
         }
@@ -427,13 +438,14 @@ static bool check_collisions(void) {
 }
 
 static void play_death_sequence(void) {
-    const uint8_t frames[4] = { 1, 3, 2, 4 };
+    const uint8_t frames[4]   = { 1, 3, 2, 4 };
+    const uint16_t tones[4]   = { 587, 466, 349, 220 };
     for (uint8_t f = 0; f < 4u; f++) {
         lcd_draw_tile_2bpp((uint8_t)pac.tx, (uint8_t)pac.ty, PAC_GFX[frames[f]], PAL_PACMAN);
-        delay_ms(140);
+        arcade_tone(tones[f], 110u);
     }
     lcd_draw_tile_2bpp((uint8_t)pac.tx, (uint8_t)pac.ty, TILE_GFX[T_EMPTY], PAL_MAZE);
-    delay_ms(300);
+    arcade_tone(147u, 220u);
 }
 
 void play_pacman(void) {
@@ -450,7 +462,9 @@ void play_pacman(void) {
         mark_all_dirty();
         draw_hud();
         render_dirty_tiles();
-        show_banner("READY!", 6, 11, COL_YELLOW, 1200);
+        arcade_print_str(11, 20, "READY!", COL_YELLOW);
+        play_start_jingle();
+        show_banner("READY!", 6, 11, COL_YELLOW, 500);
 
         while (lives > 0) {
             REG_LEDS = (uint32_t)((1u << lives) - 1u);
@@ -506,13 +520,16 @@ void play_pacman(void) {
             render_dirty_tiles();
 
             if (dots_left == 0u) {
-                delay_ms(600);
+                arcade_tone(523u, 80u);
+                arcade_tone(659u, 80u);
+                arcade_tone(784u, 140u);
+                delay_ms(300);
                 level++;
                 load_level();
                 mark_all_dirty();
                 draw_hud();
                 render_dirty_tiles();
-                show_banner("READY!", 6, 11, COL_YELLOW, 1200);
+                show_banner("READY!", 6, 11, COL_YELLOW, 1000);
             }
         }
 
@@ -520,7 +537,8 @@ void play_pacman(void) {
         draw_hud();
         show_banner("GAME OVER", 9, 9, COL_RED, 0);
         arcade_print_str(7, 22, "A:AGAIN  SEL:MENU", COL_WHITE);
-        delay_ms(400);
+        arcade_tone(220u, 180u);
+        arcade_tone(165u, 260u);
         while (1) {
             uint8_t b = read_buttons();
             if (b & BTN_SELECT) {

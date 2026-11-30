@@ -57,6 +57,19 @@ uint32_t arcade_rand(void) {
     return x;
 }
 
+void arcade_tone(uint32_t freq_hz, uint32_t duration_ms) {
+    if (freq_hz == 0u) {
+        REG_BUZZER = 0u;
+        delay_ms(duration_ms);
+        return;
+    }
+    uint32_t half = SYS_CLK_HZ / (2u * freq_hz);
+    if (half == 0u) half = 1u;
+    REG_BUZZER = half;
+    delay_ms(duration_ms);
+    REG_BUZZER = 0u;
+}
+
 void arcade_clear_board(void) {
     lcd_fill_rect(GAME_X_OFF, GAME_Y_OFF, GAME_W, GAME_H, COL_BLACK);
 }

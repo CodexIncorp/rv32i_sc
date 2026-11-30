@@ -11,7 +11,8 @@
 //   0xFFFFFFF8         LEDS     (R/W) bits [8:0]  (bits [5:0] disponibles en LEDs de placa)
 //   0xFFFFFFFC         SW_OP    (R)   bits [3:0]
 module riscv_soc #(
-    parameter int RAM_WORDS = 64  // RAM de datos, en palabras de 32 bits (potencia de 2)
+    parameter int RAM_WORDS = 64,  // RAM de datos, en palabras de 32 bits (potencia de 2)
+    parameter int CLK_HZ    = 6_750_000
 ) (
     input  logic        clk,
     input  logic        reset,
@@ -31,6 +32,7 @@ module riscv_soc #(
     output logic        lcd_rs,
     output logic        lcd_wr,
     output logic        lcd_rst,
+    output logic        buzzer,
     // carga de la RAM de datos por el cargador UART (el procesador esta detenido mientras tanto)
     input  logic        ld_dmem_we,
     input  logic [15:0] ld_dmem_waddr,  // indice de palabra
@@ -143,12 +145,42 @@ module riscv_soc #(
     end
   end
 
+  // ----- Controlador del buzzer -----
+  logic [31:0] buzz_half_q, buzz_cnt_q;
+  logic buzzer_q;
+  assign buzzer = buzzer_q;
+
+  always_ff @(posedge clk) begin
+    if (reset) begin
+      buzz_half_q <= 32'd0;
+      buzz_cnt_q  <= 32'd0;
+      buzzer_q    <= 1'b0;
+    end else begin
+      if (is_io && io_idx == 3'd3 && we[0]) begin
+        buzz_half_q <= wdata_al;
+        buzz_cnt_q  <= 32'd0;
+        if (wdata_al == 32'd0) buzzer_q <= 1'b0;
+      end
+
+      if (buzz_half_q == 32'd0) begin
+        buzz_cnt_q <= 32'd0;
+        buzzer_q   <= 1'b0;
+      end else if (buzz_cnt_q >= (buzz_half_q - 32'd1)) begin
+        buzz_cnt_q <= 32'd0;
+        buzzer_q   <= ~buzzer_q;
+      end else begin
+        buzz_cnt_q <= buzz_cnt_q + 32'd1;
+      end
+    end
+  end
+
   // ---- lectura de perifericos ----
   always_comb begin
     case (io_idx)
       3'd0:    io_rdata = {24'd0, buttons};  // 0xFFFFFFE0: BTN
       3'd1:    io_rdata = {28'd0, lcd_rst_q, lcd_rs_q, lcd_cs_q, lcd_busy};  // 0xFFFFFFE4: LCD_CTRL
       3'd2:    io_rdata = {16'd0, lcd_db_q};  // 0xFFFFFFE8: LCD_DATA
+      3'd3:    io_rdata = buzz_half_q;  // 0xFFFFFFEC: BUZZER
       3'd4:    io_rdata = {24'd0, sw_a};  // 0xFFFFFFF0: SW_A
       3'd5:    io_rdata = {24'd0, sw_b};  // 0xFFFFFFF4: SW_B
       3'd6:    io_rdata = {23'd0, leds_q};  // 0xFFFFFFF8: LEDS
