@@ -253,54 +253,58 @@ Para pines externos del header, usar los de bancos 1 y 2 (3.3 V). Los del banco 
 ## Siguiente: Pac-Man (rama `feature/pacman`)
 
 Objetivo: un producto completo tipo Game Boy (pantalla, botones, caja de madera de 5 mm cortada a láser) con
-Pac-Man escrito en C sobre este procesador. Plazo: una semana (hasta el 1 de diciembre de 2026). Alcance mínimo:
-Pac-Man jugable, en caja; sonido y batería interna son opcionales.
+Pac-Man escrito en C sobre este procesador. Fecha límite: martes 1 de diciembre de 2026. Alcance mínimo: Pac-Man
+jugable; el sonido, la batería interna y la caja son opcionales según el tiempo que quede.
 
-### Decisiones de hardware
+### Decisiones de hardware (actualizado el 28 de noviembre)
 
 | Tema | Decisión |
 |---|---|
-| Pantalla | LCD 2.0" **GMT020-02** (GoldenMorning), controlador **ST7789**, 240×320, SPI de 4 hilos, módulo de 7 pines (CS, DC, RST, SDA, SCL, VCC, GND). Sin SDO ni TE expuestos |
-| Resolución del juego | **224×288 a 1:1** (laberinto de 28×36 tiles de 8×8, como el arcade), centrado en el panel de 240×320: 8 px de margen lateral y 16 px arriba y abajo |
-| Video | **Sin motor de video en hardware.** El LCD conserva la imagen en su memoria; el CPU redibuja solo tiles y sprites por SPI (un maestro SPI mapeado en memoria) |
-| Botones | 8 pulsadores 6×6 (cruz de 4, A, B, Start, Select), activos en bajo con pull-up interno, antirrebote en hardware con `sync2`. Las gomas de membrana se usan como **capuchón** sobre los pulsadores |
-| Montaje | **Sin PCB propia esta semana:** perfboard con la Tang Nano 9K en zócalos. PCB v2 (con membranas conductoras) queda para después |
-| Alimentación | Primero un power bank USB dentro de la caja. Batería interna: opcional y pendiente de revisar el esquemático (¿el pin `5V` admite alimentación externa?) |
-| Sonido | Opcional: piezo con un pin PWM; después amplificador y parlante |
+| Pantalla | Módulo **3.5" 480×320 para Arduino Mega2560** ("HVGA", serigrafía `ILI9486`). **Bus paralelo de 16 bits** (DB0–DB15, WR, RS, CS, RST); el conector de 36 pines no trae RD ni luz de fondo, así que es solo escritura y el brillo no se controla. Los anuncios del mismo modelo dicen "ILI9486/ILI9488": **controlador por verificar** al hacer la inicialización |
+| Medidas (medidas por ti) | PCB 96.54 × 60.40 mm; vidrio 82.86 × 54.42 mm. Área activa típica de este modelo (de anuncios, no medida): 73.44 × 48.96 mm |
+| Niveles | Trae chips de nivel 245 y regulador a bordo; los anuncios dicen que admite lógica de 3.3 V y se alimenta por los pines `5V` |
+| Video | **Sin motor de video.** El CPU escribe el bus paralelo por registros mapeados en memoria (comando y dato de 16 bits); un pulso de WR por píxel, empezando conservadores: WR de ≥ 148 ns |
+| Juego | **224×288 a 1:1** (laberinto 28×36 tiles de 8×8) centrado; orientación **vertical** (320×480) |
+| Botones | 8 pulsadores 12×12 mm con tapa de Ø11.6 mm (cruz, A, B, Start, Select) + un botón de reset, activos en bajo con pull-up interno; antirrebote en hardware con `sync2` |
+| Zumbador | Opcional (prioridad baja); tipo por verificar |
+| Alimentación | USB-C de la Tang Nano; el pin `5V` del header alimenta el módulo. Usar un cargador o power bank de 5 V y 2 A, no un puerto USB de PC |
+| Montaje | Sin PCB propia: perfboard con botones y rieles de 5 V y GND; Tang Nano 9K boca abajo (pines arriba); jumpers hembra-hembra a la pantalla y macho-hembra a la perfboard |
 
-### Datos del LCD (del datasheet GMT020-02 V1, 2024-01-29)
+### Pines propuestos
 
-- Módulo desnudo: 34.60 × 47.80 × 2.03 mm; área activa 30.60 × 40.80 mm; paso de píxel 0.1275 mm.
-- Alimentación: VCC 2.6 a 3.3 V; IOVCC 1.65 a 3.3 V; **máximo absoluto 4.6 V: usar solo 3.3 V, nunca 5 V.**
-- SPI: ciclo mínimo de escritura 16 ns (hasta ~62 MHz); lectura 150 ns. Modo serie 4 hilos con IM2 IM1 IM0 = 1 1 0.
-- Luz de fondo: 60 mA típicos, Vf 3.2 V (de 3.0 a 3.4 V). Con 3.3 V hay poco margen: medir la corriente y el brillo.
-- Respuesta 30 a 40 ms; contraste 800 típico; vista de unos 80° en todas direcciones. Color: 262K (se usará RGB565, 16 bits).
-- El datasheet describe el módulo desnudo de 22 pines; **la placa adaptadora de 7 pines no está documentada** (verificar al conectar).
+Se eligieron revisando el esquemático oficial de la Tang Nano 9K (J5 y J6 son los dos headers de 24 pines).
+Se **evitan** los pines 68 a 75 (están cableados al HDMI de la placa, con resistencias de 49.9 Ω y capacitores), los
+54 a 57 (pines de configuración) y la microSD (36 a 39) **debe estar sin tarjeta**. Los botones usan el banco 3 (1.8 V,
+`LVCMOS18`) porque solo se conectan a GND con pull-up interno: **nunca les apliques 3.3 V**.
 
-### Pines propuestos (tentativos; se confirman al cablear y se escriben en `tn9k.cst`)
-
-Con el LCD SPI no se usa el conector FPC ni HDMI, así que todos los pines del header de la izquierda quedan libres
-y todos son de 3.3 V (bancos 1 y 2). Se evitan los pines 54 a 57 (SSPI) y los 36 a 39 (ranura microSD).
-
-| Señal | Pines |
+| Señal | Pines (número de pin del IC) |
 |---|---|
-| LCD: CS, DC, RST, SDA (MOSI), SCL (SCK) | 25, 26, 27, 28, 29 |
-| Audio (PWM, opcional) | 30 |
-| Botones: arriba, abajo, izquierda, derecha | 33, 34, 35, 40 |
-| Botones: A, B, Start, Select | 41, 42, 51, 53 |
+| Datos LCD DB0 a DB15 (3.3 V, J5 posiciones 1 a 16) | 38, 37, 36, 39, 25, 26, 27, 28, 29, 30, 33, 34, 40, 35, 41, 42 (en ese orden) |
+| LCD: CS, RS (DC), WR, RST (3.3 V, J6) | 48, 49, 31, 32 |
+| LCD: alimentación | `5V` y `GND` del header J6, repartidos por la perfboard hacia los dos pines `5V` y los dos `GND` del LCD |
+| Botones (1.8 V, J6): arriba, abajo, izquierda, derecha | 79, 80, 81, 82 |
+| Botones (1.8 V, J6): A, B, Start, Select | 83, 84, 85, 86 |
+| Reset externo (3.3 V) | 77 |
+| Zumbador (3.3 V, opcional) | 63 |
 
-### Plan por días (martes 24 de noviembre al martes 1 de diciembre)
+Notas de cableado: el header de la Tang Nano solo tiene **un** pin `GND` (J6, junto a `3V3`), así que la perfboard
+debe actuar como riel común de GND (y de 5 V) para el LCD, los botones y el zumbador. Con la placa boca abajo no se
+alcanzan los botones S1 y S2 ni los LED: por eso el reset es externo.
 
-1. **Hoy:** pedir lo que tarda en llegar (LCD, perfboard, zócalos, cables) y cotizar el corte láser.
-2. **Días 1-2:** registro de botones y maestro SPI en el RTL (hay que ampliar la decodificación de E/S de
-   `riscv_soc.sv`: hoy solo cubre 0xFFFFFFF0 a 0xFFFFFFFF); lógica de Pac-Man en C, probada en el PC con una capa
-   de dibujo (`tile_set`, `sprite_set`, `buttons`) que en la placa escribirá al LCD.
-3. **Día 3:** inicializar el LCD y dibujar un rectángulo de color. Es el punto de decisión.
-4. **Días 4-5:** el juego en la placa, dibujando en el LCD.
-5. **Días 5-6:** montaje en la caja. **Día 7:** margen; sonido y batería solo si sobra tiempo.
+### Verificación antes de conectar señales
 
-Plan B si el LCD se atora el día 3: terminar el juego con salida por UART en una terminal del PC.
-Los riesgos principales son la llegada de las piezas y los ciclos de síntesis y prueba en la placa.
+1. Con la Tang Nano sola y por USB: el pin `5V` del header debe medir ~5 V. Comprobar con el multímetro que `5V` y `GND` no estén en corto.
+2. Conectar solo `5V` y `GND` al LCD (sin señales): la luz de fondo se enciende. Medir la corriente en serie (esperada < 200 mA; si pasa de 300 mA, parar).
+3. Con el LCD alimentado, medir en un chip 245 (U2, U3 o U4) el voltaje de su pin de alimentación: debe ser 3.3 V. Si es 5 V, las señales de 3.3 V del FPGA podrían no ser reconocidas.
+4. Zumbador: medir la resistencia con el multímetro (abierto = piezo; de 8 a 40 Ω = magnético) y probar con 3.3 V (tono continuo = activo).
+
+### Plan por días (sábado 28 de noviembre al martes 1 de diciembre)
+
+1. **Hoy y mañana (sábado y domingo):** armar el hardware y las verificaciones; en el RTL, bus paralelo del LCD (registros comando y dato), registro de botones y salida del zumbador. Inicializar el LCD y dibujar un rectángulo de color (punto de decisión).
+2. **Domingo y lunes:** lógica de Pac-Man en C (laberinto, movimiento, puntos, fantasmas) con una capa de dibujo (`tile_set`, `sprite_set`, `buttons`) probada en el PC.
+3. **Martes:** integrar, probar, y la caja solo si el tiempo alcanza. Si el LCD se atora, plan B: terminar el juego con salida por UART en una terminal del PC.
+
+Prioridad si falta tiempo: 1) imagen en el LCD; 2) Pac-Man se mueve con los botones; 3) puntos y fantasmas; 4) sonido; 5) caja.
 
 Antes de quitar los DIP y los LED externos hay que terminar las pruebas del compilador, porque las usan.
 
