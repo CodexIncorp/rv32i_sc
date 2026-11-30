@@ -10,6 +10,7 @@
 #define REG_BUZZER (*(volatile uint32_t *)0xFFFFFFECu)
 #endif
 
+/* Reloj real del SoC (27 MHz / 4 = 6.75 MHz con CLK_DIV_LOG2 = 2) */
 #ifndef SYS_CLK_HZ
 #define SYS_CLK_HZ 6750000u
 #endif
@@ -44,7 +45,7 @@ void arcade_draw_number(uint8_t tx_right, uint8_t ty, uint32_t val, uint8_t digi
 uint32_t arcade_rand(void);
 void arcade_tone(uint32_t freq_hz, uint32_t duration_ms);
 
-/* Puntos de entrada de los 3 juegos (retornan al menu si el usuario sale) */
+/* Puntos de entrada de los 3 juegos (retornan al menu si el usuario sale con B) */
 void play_pacman(void);
 void play_tetris(void);
 void play_invaders(void);

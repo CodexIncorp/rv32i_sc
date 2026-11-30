@@ -1,7 +1,7 @@
 #include "arcade.h"
 
 /* ============================================================================
- * PAC-MAN (Version 1 fiel al arcade original, con efectos de sonido piezo)
+ * PAC-MAN (Version 1 fiel + Pausa con START + Salir al menu con B)
  * ============================================================================ */
 static const uint16_t PAL_MAZE[4]   __attribute__((aligned(4))) = { COL_BLACK, COL_WALL_BLUE, COL_PEACH, COL_WHITE };
 static const uint16_t PAL_PACMAN[4] __attribute__((aligned(4))) = { COL_BLACK, COL_YELLOW, COL_WHITE, COL_RED };
@@ -256,6 +256,29 @@ static void show_banner(const char *msg, uint8_t len, uint8_t start_tx, uint16_t
     }
 }
 
+static bool pac_pause_dialog(void) {
+    arcade_print_str(3, 20, "PAUSE  A:CONT  B:EXIT ", COL_YELLOW);
+    arcade_tone(440u, 30u);
+    while (read_buttons() & BTN_START) delay_ms(15);
+    while (1) {
+        uint8_t b = read_buttons();
+        if (b & BTN_B) {
+            arcade_tone(330u, 35u);
+            while (read_buttons() & BTN_B) delay_ms(15);
+            return true;
+        }
+        if (b & (BTN_START | BTN_A)) {
+            arcade_tone(587u, 25u);
+            while (read_buttons() & (BTN_START | BTN_A)) delay_ms(15);
+            break;
+        }
+        delay_ms(15);
+    }
+    for (uint8_t i = 0; i < 22u; i++) mark_dirty((int8_t)(3u + i), 20);
+    render_dirty_tiles();
+    return false;
+}
+
 static void step_pacman(void) {
     pac.prev_tx = pac.tx; pac.prev_ty = pac.ty;
 
@@ -438,8 +461,8 @@ static bool check_collisions(void) {
 }
 
 static void play_death_sequence(void) {
-    const uint8_t frames[4]   = { 1, 3, 2, 4 };
-    const uint16_t tones[4]   = { 587, 466, 349, 220 };
+    const uint8_t frames[4] = { 1, 3, 2, 4 };
+    const uint16_t tones[4] = { 587, 466, 349, 220 };
     for (uint8_t f = 0; f < 4u; f++) {
         lcd_draw_tile_2bpp((uint8_t)pac.tx, (uint8_t)pac.ty, PAC_GFX[frames[f]], PAL_PACMAN);
         arcade_tone(tones[f], 110u);
@@ -466,11 +489,21 @@ void play_pacman(void) {
         play_start_jingle();
         show_banner("READY!", 6, 11, COL_YELLOW, 500);
 
+        uint8_t prev_btn = read_buttons();
+
         while (lives > 0) {
             REG_LEDS = (uint32_t)((1u << lives) - 1u);
 
             for (uint8_t sub = 0; sub < 8u; sub++) {
                 uint8_t btn = read_buttons();
+                uint8_t newly = (uint8_t)(btn & ~prev_btn);
+                prev_btn = btn;
+
+                if (newly & BTN_START) {
+                    if (pac_pause_dialog()) return;
+                    prev_btn = read_buttons();
+                }
+
                 if (btn & BTN_UP)    pac.next_dir = DIR_UP;
                 if (btn & BTN_DOWN)  pac.next_dir = DIR_DOWN;
                 if (btn & BTN_LEFT)  pac.next_dir = DIR_LEFT;
@@ -499,6 +532,7 @@ void play_pacman(void) {
                 draw_hud();
                 render_dirty_tiles();
                 show_banner("READY!", 6, 11, COL_YELLOW, 1000);
+                prev_btn = read_buttons();
                 continue;
             }
 
@@ -514,6 +548,7 @@ void play_pacman(void) {
                 draw_hud();
                 render_dirty_tiles();
                 show_banner("READY!", 6, 11, COL_YELLOW, 1000);
+                prev_btn = read_buttons();
                 continue;
             }
 
@@ -530,19 +565,21 @@ void play_pacman(void) {
                 draw_hud();
                 render_dirty_tiles();
                 show_banner("READY!", 6, 11, COL_YELLOW, 1000);
+                prev_btn = read_buttons();
             }
         }
 
         REG_LEDS = 0x155u;
         draw_hud();
         show_banner("GAME OVER", 9, 9, COL_RED, 0);
-        arcade_print_str(7, 22, "A:AGAIN  SEL:MENU", COL_WHITE);
+        arcade_print_str(7, 22, "A:AGAIN   B:MENU", COL_WHITE);
         arcade_tone(220u, 180u);
         arcade_tone(165u, 260u);
         while (1) {
             uint8_t b = read_buttons();
-            if (b & BTN_SELECT) {
-                while (read_buttons() & BTN_SELECT) delay_ms(15);
+            if (b & BTN_B) {
+                arcade_tone(330u, 35u);
+                while (read_buttons() & BTN_B) delay_ms(15);
                 return;
             }
             if (b & (BTN_START | BTN_A)) {
