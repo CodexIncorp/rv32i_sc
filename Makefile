@@ -79,6 +79,26 @@ sw/c/%.dmem.hex: sw/c/%.elf
 	riscv64-unknown-elf-objcopy -O binary -j .rodata -j .data $< /tmp/rv32i_sc/$(notdir $*).dbin
 	python3 sw/bin2hex.py /tmp/rv32i_sc/$(notdir $*).dbin > $@
 
+# --- Programas multicapa ---
+LCD_SRCS := sw/c/ili9486.c
+
+sw/c/lcd_test.elf: sw/c/lcd_test.c $(LCD_SRCS) sw/c/ili9486.h sw/c/pacman_hw.h $(CDEPS)
+	$(RVCC) $(CFLAGS_RV) -O2 -Isw/c sw/c/lcd_test.c $(LCD_SRCS) sw/c/rt.c sw/c/crt0.S $(LDFLAGS_RV) -lgcc -o $@
+	@riscv64-unknown-elf-size $@
+
+# --- Pac-Man ---
+sw/c/pacman.elf: sw/c/pacman.c $(LCD_SRCS) sw/c/ili9486.h sw/c/pacman_hw.h $(CDEPS)
+	$(RVCC) $(CFLAGS_RV) -O2 -Isw/c sw/c/pacman.c $(LCD_SRCS) sw/c/rt.c sw/c/crt0.S $(LDFLAGS_RV) -lgcc -o $@
+	@riscv64-unknown-elf-size $@
+
+# --- Arcade ---
+ARCADE_SRCS := sw/c/main_menu.c sw/c/arcade_gfx.c sw/c/game_pacman.c \
+               sw/c/game_tetris.c sw/c/game_invaders.c $(LCD_SRCS)
+
+sw/c/arcade.elf: $(ARCADE_SRCS) sw/c/arcade.h sw/c/ili9486.h sw/c/pacman_hw.h $(CDEPS)
+	$(RVCC) $(CFLAGS_RV) -O2 -Isw/c $(ARCADE_SRCS) sw/c/rt.c sw/c/crt0.S $(LDFLAGS_RV) -lgcc -o $@
+	@riscv64-unknown-elf-size $@
+
 # --- Regresion ---
 TESTS := alu_tb:alu regfile_tb:regfile imm_ext_tb:imm_ext main_dec_tb:main_dec \
          alu_dec_tb:alu_dec uart_rx_tb:uart_rx branch_unit_tb:branch_unit lsu_tb:lsu mem_tb:lsu \

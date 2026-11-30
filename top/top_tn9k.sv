@@ -1,25 +1,26 @@
-// Top de la placa Tang Nano 9K: reloj, reset, switches, LEDs, UART y el procesador.
+// Top de la placa Tang Nano 9K: reloj, reset (S1), 8 botones, TFT ILI9486 (16-bit), LEDs y UART.
 // Es el UNICO archivo que conoce los pines y su polaridad.
 module top_tn9k #(
-    parameter int CLK_DIV_LOG2 = 2,  // CPU a 27 MHz / 2^N (0 = sin dividir). Empezar lento.
-    parameter int IMEM_WORDS = 4096,  // memoria de instrucciones: 4096 palabras = 16 KiB
-    parameter int RAM_WORDS = 2048,  // RAM de datos: 2048 palabras = 8 KiB
-    parameter int POR_BITS = 16,  // reset al encender: 2^POR_BITS ciclos de 27 MHz
-    parameter bit RST_ACTIVE_LOW = 1,  // boton de reset: 1 = activo en bajo
-    parameter bit SW_ACTIVE_LOW = 1,  // DIP a GND con pull-up interno: "ON" lee 0
-    parameter bit LED_ACTIVE_LOW = 0,  // LEDs externos: 0 = el pin en alto enciende
-    parameter int UART_BAUD = 115200,  // velocidad del cargador por UART
-    parameter int BOOT_TIMEOUT   = 0        // ciclos sin recibir bytes antes de soltar la CPU (0 = medio segundo)
+    parameter int CLK_DIV_LOG2   = 2,     // CPU a 27 MHz / 2^N (2 = 6.75 MHz; 0 = 27 MHz)
+    parameter int IMEM_WORDS     = 8192,  // memoria de instrucciones: 8192 palabras = 32 KiB
+    parameter int RAM_WORDS      = 2048,  // RAM de datos: 2048 palabras = 8 KiB
+    parameter int POR_BITS       = 16,    // reset al encender: 2^POR_BITS ciclos de 27 MHz
+    parameter bit RST_ACTIVE_LOW = 1,     // boton S1 de reset: 1 = activo en bajo
+    parameter bit BTN_ACTIVE_LOW = 1,     // botones a GND con pull-up interno: presionado = 0
+    parameter int UART_BAUD      = 115200,// velocidad del cargador por UART
+    parameter int BOOT_TIMEOUT   = 0      // ciclos sin recibir bytes antes de soltar la CPU
 ) (
-    input  logic       clk,       // 27 MHz
-    input  logic       rst_btn,
-    input  logic [7:0] sw_a,
-    sw_b,  // DIP switches de datos
-    input  logic [3:0] sw_op,     // DIP switches de operacion
-    input  logic       uart_rxd,  // desde el PC (UART del depurador USB)
-    output logic       uart_txd,  // hacia el PC
-    output logic [8:0] led_ext,   // 9 LEDs externos
-    output logic [5:0] led_board  // LEDs de la placa (activos en bajo)
+    input  logic        clk,        // 27 MHz (pin 52)
+    input  logic        rst_btn,    // Boton S1 en la placa (pin 4)
+    input  logic [ 7:0] btn,        // 8 pulsadores: [0]=Up,[1]=Down,[2]=Left,[3]=Right,[4]=A,[5]=B,[6]=Start,[7]=Select
+    input  logic        uart_rxd,   // desde el PC (pin 18)
+    output logic        uart_txd,   // hacia el PC (pin 17)
+    output logic [15:0] lcd_db,     // Bus paralelo 16 bits hacia ILI9486
+    output logic        lcd_cs,     // Chip Select LCD (activo en bajo)
+    output logic        lcd_rs,     // Register Select / DC (0=Cmd, 1=Dato)
+    output logic        lcd_wr,     // Write Strobe (flanco subida captura)
+    output logic        lcd_rst,    // Reset LCD (activo en bajo)
+    output logic [ 5:0] led_board   // LEDs de la placa (activos en bajo)
 );
   // ---------------- reloj de la CPU ----------------
   logic [24:0] free_cnt = '0;
@@ -34,7 +35,7 @@ module top_tn9k #(
     end
   endgenerate
 
-  // ---------------- reset: POR + boton, desactivacion sincrona ----------------
+  // ---------------- reset: POR + boton S1, desactivacion sincrona ----------------
   logic [POR_BITS-1:0] por_cnt = '0;
   logic                por_done;
   assign por_done = &por_cnt;
@@ -48,20 +49,20 @@ module top_tn9k #(
     else rst_sync <= {rst_sync[0], 1'b0};
   assign reset = rst_sync[1];
 
-  // ---------------- entradas: polaridad + sincronizacion ----------------
-  logic [19:0] sw_raw, sw_clean;
-  assign sw_raw = SW_ACTIVE_LOW ? ~{sw_op, sw_b, sw_a} : {sw_op, sw_b, sw_a};
+  // ---------------- botones: polaridad + sincronizacion (2 FF) ----------------
+  logic [7:0] btn_raw, btn_clean;
+  assign btn_raw = BTN_ACTIVE_LOW ? ~btn : btn;
   sync2 #(
-      .W(20)
-  ) sync_sw (
+      .W(8)
+  ) sync_btn (
       .clk(cpu_clk),
-      .d  (sw_raw),
-      .q  (sw_clean)
+      .d  (btn_raw),
+      .q  (btn_clean)
   );
 
   // ---------------- cargador de programas por UART ----------------
   localparam int CPU_HZ = 27_000_000 / (1 << CLK_DIV_LOG2);
-  localparam int CPB    = (CPU_HZ + UART_BAUD / 2) / UART_BAUD;             // ciclos por bit
+  localparam int CPB    = (CPU_HZ + UART_BAUD / 2) / UART_BAUD;
   localparam int TO     = (BOOT_TIMEOUT == 0) ? CPU_HZ / 2 : BOOT_TIMEOUT;
 
   logic rx_valid, tx_start, tx_busy, cpu_hold;
@@ -115,7 +116,6 @@ module top_tn9k #(
   logic [15:0] copy_waddr;
   logic [31:0] copy_wdata;
 
-  // programa por defecto: se copia a la memoria de instrucciones una vez al encender
   boot_copy bc (
       .clk(cpu_clk),
       .busy(copy_busy),
@@ -124,7 +124,6 @@ module top_tn9k #(
       .wdata(copy_wdata)
   );
 
-  // la CPU esta detenida durante el reset, mientras se carga un programa por UART y mientras se copia el de arranque
   assign core_reset = reset | cpu_hold | copy_busy;
 
   riscv_soc #(
@@ -135,10 +134,16 @@ module top_tn9k #(
       .pc,
       .imem_addr,
       .instr,
-      .sw_a(sw_clean[7:0]),
-      .sw_b(sw_clean[15:8]),
-      .sw_op(sw_clean[19:16]),
+      .sw_a(8'd0),
+      .sw_b(8'd0),
+      .sw_op(4'd0),
       .leds,
+      .buttons(btn_clean),
+      .lcd_db,
+      .lcd_cs,
+      .lcd_rs,
+      .lcd_wr,
+      .lcd_rst,
       .ld_dmem_we,
       .ld_dmem_waddr,
       .ld_dmem_wdata,
@@ -158,11 +163,9 @@ module top_tn9k #(
       .wdata(copy_busy ? copy_wdata : ld_imem_wdata)
   );
 
-  // ---------------- salidas ----------------
-  assign led_ext = LED_ACTIVE_LOW ? ~leds : leds;
-
-  // LEDs de la placa (activos en bajo): [0] latido, [1] reset activo, [2] cargando un programa
+  // ---------------- LEDs de la placa (activos en bajo) ----------------
+  // [0] latido, [1] reset, [2] cargando UART, [5:3] bits bajos de REG_LEDS
   logic [5:0] board_on;
-  assign board_on  = {3'b000, cpu_hold, reset, free_cnt[24]};
+  assign board_on  = {leds[2:0], cpu_hold, reset, free_cnt[24]};
   assign led_board = ~board_on;
 endmodule
