@@ -2,7 +2,7 @@
 // Es el UNICO archivo que conoce los pines y su polaridad.
 module top_tn9k #(
     parameter int CLK_DIV_LOG2   = 2,     // CPU a 27 MHz / 2^N (2 = 6.75 MHz; 0 = 27 MHz)
-    parameter int IMEM_WORDS     = 4096,  // memoria de instrucciones: 4096 palabras = 16 KiB
+    parameter int IMEM_WORDS     = 8192,  // memoria de instrucciones: 8192 palabras = 32 KiB
     parameter int RAM_WORDS      = 2048,  // RAM de datos: 2048 palabras = 8 KiB
     parameter int POR_BITS       = 16,    // reset al encender: 2^POR_BITS ciclos de 27 MHz
     parameter bit RST_ACTIVE_LOW = 1,     // boton S1 de reset: 1 = activo en bajo
